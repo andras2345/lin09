@@ -117,6 +117,12 @@ The emulator cannot show touch, pen, Wi-Fi, sound, sleep or speed. Those need a 
 - `scripts/check-image.sh` compares the Control Panel with all settings pages of the system, so none can get lost. It also finds programs that Lin09 starts and that an installed system would not have.
 - Fedora names, logos and wallpapers are left out, because they are trademarks. `scripts/check-image.sh` checks that.
 
+## Disclaimer
+
+Please be aware that this operating system has been entirely coded by Claude, minus the Fedora base, of course. For that reason, I would refrain from installing it on a personal computer, unless it is exclusively meant for testing or for messing around with. Do not rely on this operating system as a daily driver. We do not take responsibility for any damages or losses caused by this operating system.
+
+The Lin09 Update service does exist to provide updates, but updates will not be guaranteed. There is always the risk of staying on a buggy and unstable operating system, so please carefully consider before installing this operating system on anything important.
+
 ---
 
 Nothing made by Microsoft is inside Lin09. Lin09 is not affiliated with Microsoft or the Fedora Project.

@@ -1,0 +1,13 @@
+# Windows that have only the Close button can't be maximized. Lin09's programs give them this name.
+[General]
+count=1
+rules=lin09-small
+
+[lin09-small]
+Description=Small windows can't be maximized
+maximizehoriz=false
+maximizehorizrule=2
+maximizevert=false
+maximizevertrule=2
+tag=lin09-small
+tagmatch=1

@@ -121,7 +121,7 @@ static QString knownName(const QString &source)
         {"webkitgtk", "WebKit"}, {"qt6-qtwebengine", "the web page viewer"}, {"xorg-x11-server-Xwayland", "older X11 programs"}, {"vim", "Vim"}, {"perl", "Perl"}, {"expat", "Expat"}, {"tpm2-tss", "the TPM"},
         {"openh264", "the H.264 video decoder"}, {"mozilla-openh264", "H.264 video in Firefox"}, {"dbus", "D-Bus"},
         {"lin09-aero", "Lin09's windows"}, {"lin09-shell", "Lin09's desktop"}, {"lin09-apps", "Lin09's apps"}, {"lin09-icons", "Lin09's icons and sounds"}, {"lin09-artwork", "Lin09's pictures"},
-        {"lin09-desktop", "Lin09's settings"}, {"lin09-signin", "Lin09's sign-in screen"}, {"lin09-release", "Lin09"}, {"fedora-release", "Fedora"}, {"fedora-repos", "the update sources"},
+        {"lin09-desktop", "Lin09's settings"}, {"lin09-signin", "Lin09's sign-in screen"}, {"lin09-release", "Lin09"}, {"lin09-wine-gecko", "web pages in Windows programs"}, {"fedora-release", "Fedora"}, {"fedora-repos", "the update sources"},
     };
     if (names.contains(source))
         return names[source];
@@ -134,6 +134,16 @@ static QString knownName(const QString &source)
 }
 
 static bool isOwn(const QString &source) { return source.startsWith("lin09-"); }
+
+QString Updater::kbNumber(const QStringList &texts)
+{
+    static const QRegularExpression kb("\\bKB\\d{7}\\b");
+    QString highest;
+    for (const auto &t : texts)
+        for (auto i = kb.globalMatch(t); i.hasNext();)
+            highest = qMax(highest, i.next().captured());
+    return highest;
+}
 
 /// Program names and pictures of packages that have an entry in the Start menu
 static QHash<QString, QPair<QString, QString>> menuNames(const QString &owners, const QStringList &files)
@@ -318,7 +328,10 @@ void Updater::groupPackages(const QHash<QString, QString> &sources)
                 u.size += f.size;
                 const int k = f.info == Transaction::InfoSecurity || f.info == Transaction::InfoCritical ? Update::Security : f.info == Transaction::InfoBugfix || f.info == Transaction::InfoImportant ? Update::Fix : Update::Feature;
                 level = qMin(level, k);
-                u.text = f.text, u.date = u.date.isValid() ? qMax(u.date, f.date) : f.date, u.links = f.links;
+                u.text = f.text, u.date = u.date.isValid() ? qMax(u.date, f.date) : f.date;
+                for (const auto &l : f.links)
+                    if (!u.links.contains(l))
+                        u.links << l;
             }
             u.kind = Update::Kind(level);
             // the source that says best what this is: with a program, then with the most packages
@@ -353,7 +366,10 @@ void Updater::groupPackages(const QHash<QString, QString> &sources)
                 if (u.kind != Update::Security)
                     u.kind = newBuild ? Update::Feature : Update::Fix;
                 main = "lin09-release", u.name = "Lin09", u.icon = "lin09-logo-icon";
-                u.version = newBuild ? release.section('-', 0, 0) + ", build " + number : QString();
+                const auto article = kbNumber(u.links);
+                u.version = newBuild ? release.section('-', 0, 0) + ", build " + number : article;
+                // "More information" opens the first one
+                std::stable_partition(u.links.begin(), u.links.end(), [&](const QString &l) { return !article.isEmpty() && l.contains(article); });
                 u.summary = "Lin09's own programs, desktop and settings";
                 // the text for the whole build comes first, then what is new in each part
                 u.text = texts.take(main);
@@ -688,7 +704,7 @@ void Updater::finish()
         if ((u.chosen && !u.hidden) || m_done.contains(u)) {
             const bool waits = u.kind < Update::App;
             atOnce |= !waits;
-            l << QJsonObject{{"title", u.title()}, {"kind", int(u.kind)}, {"important", u.important()}, {"time", now}, {"state", waits ? "waiting" : "done"}, {"text", u.text}, {"summary", u.summary}, {"packages", QJsonArray::fromStringList(u.packages)}, {"icon", u.icon}};
+            l << QJsonObject{{"title", u.title()}, {"kind", int(u.kind)}, {"important", u.important()}, {"time", now}, {"state", waits ? "waiting" : "done"}, {"text", u.text}, {"summary", u.summary}, {"packages", QJsonArray::fromStringList(u.packages)}, {"icon", u.icon}, {"links", QJsonArray::fromStringList(u.links)}};
         }
     m_done.clear();
     saveLog(l);

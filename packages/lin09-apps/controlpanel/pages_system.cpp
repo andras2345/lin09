@@ -484,7 +484,7 @@ PageView *featuresPage(Panel *panel, const QString &)
             if (on ? isThere(f) : !f.unit.isEmpty() || !isThere(f)) // nothing to download or to remove
                 return unit();
             const auto show = [=](qreal v, const QString &t) {
-                wait->setRange(0, 1000);
+                wait->setRange(0, v > 0 ? 1000 : 0); // moves while nobody knows how long it takes
                 wait->setValue(qRound(v * 1000));
                 what->setText(please + "<br>" + f.name + ": " + t + "...");
             };

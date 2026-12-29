@@ -1,6 +1,6 @@
 Name:           lin09-desktop
 Version:        1.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Lin09 desktop settings
 License:        GPL-2.0-or-later
 Source0:        %{name}-%{version}.tar.gz
@@ -52,7 +52,7 @@ X=%{buildroot}%{_sysconfdir}/xdg
 D=%{buildroot}%{_datadir}/lin09
 install -d %{buildroot}%{_datadir}/plasma/look-and-feel
 cp -r look-and-feel/org.lin09.desktop %{buildroot}%{_datadir}/plasma/look-and-feel/
-install -Dpm644 xdg/kcminputrc xdg/kdeglobals xdg/kicker-extra-favoritesrc xdg/kiorc xdg/kscreenlockerrc xdg/ksmserverrc xdg/ksplashrc xdg/kwinrc xdg/kxkbrc xdg/plasmaparc xdg/plasmarc xdg/xdg-terminals.list -t $X
+install -Dpm644 xdg/kcminputrc xdg/kdeglobals xdg/kicker-extra-favoritesrc xdg/kiorc xdg/kscreenlockerrc xdg/ksmserverrc xdg/ksplashrc xdg/kwinrc xdg/kwinrulesrc xdg/kxkbrc xdg/plasmaparc xdg/plasmarc xdg/xdg-terminals.list -t $X
 install -Dpm644 xdg/xdg-desktop-portal/kde-portals.conf -t $X/xdg-desktop-portal
 # programs without a desktop around them, like the setup and the sign-in screen, take their colors from here
 { echo; sed '/^\[General\]/,/^$/d; /^#/d' colors/Lin09.colors; } >> $X/kdeglobals
@@ -98,6 +98,7 @@ install -Dpm644 livesys/livesys-session-extra -t %{buildroot}%{_sharedstatedir}/
 %config(noreplace) %{_sysconfdir}/xdg/ksmserverrc
 %config(noreplace) %{_sysconfdir}/xdg/ksplashrc
 %config(noreplace) %{_sysconfdir}/xdg/kwinrc
+%config(noreplace) %{_sysconfdir}/xdg/kwinrulesrc
 %config(noreplace) %{_sysconfdir}/xdg/kxkbrc
 %config(noreplace) %{_sysconfdir}/xdg/plasmaparc
 %config(noreplace) %{_sysconfdir}/xdg/plasmarc
@@ -140,6 +141,9 @@ install -Dpm644 livesys/livesys-session-extra -t %{buildroot}%{_sharedstatedir}/
 %{_sharedstatedir}/livesys/livesys-session-extra
 
 %changelog
+* Tue Dec 29 2026 Lin09 <lin09@localhost> - 1.0-3
+- Part of KB1001001
+
 * Tue Dec 29 2026 Lin09 <lin09@localhost> - 1.0-2
 - Open windows no longer draw without a pause in virtual machines and without a graphics driver
 

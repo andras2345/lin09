@@ -712,6 +712,8 @@ public:
             QString facts = "Status: " + i->text(1) + "<br>Date: " + i->text(3);
             if (!o["error"].toString().isEmpty())
                 facts += "<br>Error: " + o["error"].toString().toHtmlEscaped();
+            if (const auto a = o["links"].toArray().first().toString().toHtmlEscaped(); !a.isEmpty())
+                facts += "<br>More information: <a href=\"" + a + "\">" + a + "</a>";
             showDetails(m_panel, i->text(0), o["summary"].toString(), o["text"].toString(), p, facts);
         };
         connect(m_tree, &QTreeWidget::itemDoubleClicked, this, show);
@@ -724,6 +726,19 @@ public:
             m.addAction("Copy", this, [i] { QApplication::clipboard()->setText(QStringList{i->text(0), i->text(1), i->text(2), i->text(3)}.join('\t')); });
             m.exec(m_tree->viewport()->mapToGlobal(p));
         });
+        // the changelogs of Lin09's packages tell which update each version of them belongs to
+        runLater(this, "rpm", {"-qa", "--qf", "[%{=NAME}\\t%{CHANGELOGNAME}\\t%{CHANGELOGTEXT}\\f]", "vendor=Lin09"}, [this](int, const QString &out) {
+            for (const auto &x : out.split('\f', Qt::SkipEmptyParts)) {
+                const auto l = x.split('\t');
+                m_numbers.insert(l[0] + ' ' + l.value(1).section(" - ", -1), Updater::kbNumber({l.value(2)}));
+            }
+            read();
+        });
+    }
+
+private:
+    void read()
+    {
         runLater(this, "dnf5", {"history", "list", "--json"}, [this](int, const QString &out) {
             // the times when packages were updated, newest first
             QStringList ids;
@@ -735,8 +750,16 @@ public:
             runLater(this, "dnf5", QStringList{"history", "info", "--json"} + ids.mid(0, 60), [this](int, const QString &o) { fill(QJsonDocument::fromJson(o.toUtf8()).array()); });
         });
     }
-
-private:
+    /// The number of the update of Lin09 that brought these packages ("lin09-apps 1.0-3.fc45")
+    QString kbNumber(const QJsonArray &packages) const
+    {
+        static const QRegularExpression system("\\.fc\\d+$");
+        QStringList l;
+        for (const auto &p : packages)
+            l << m_numbers.value(p.toString().remove(system));
+        return Updater::kbNumber(l);
+    }
+    static QString numbered(const QString &number) { return QString("Update for Lin09 (%1)").arg(number); }
     void row(const QString &name, const QString &state, const QString &importance, const QDateTime &t, const QJsonObject &more)
     {
         auto *i = new QTreeWidgetItem(m_tree, {name, state, importance, state == "Pending restart" ? QString() : dateText(t)});
@@ -767,6 +790,9 @@ private:
             auto t = QDateTime::fromString(o["time"].toString(), Qt::ISODate);
             if (const auto at = there.value(o["packages"].toArray().first().toString()); o["state"] == "waiting" && at > t)
                 o["state"] = "done", t = at;
+            // written down before Lin09 Update knew the numbers
+            if (const auto kb = kbNumber(o["packages"].toArray()); o["title"] == "Update for Lin09" && !kb.isEmpty())
+                o["title"] = numbered(kb);
             rows << Row{t, o};
             if (o["kind"].toInt() < Update::App && o["state"] == "done")
                 known << t;
@@ -776,13 +802,23 @@ private:
             const auto t = QDateTime::fromSecsSinceEpoch(o["end_time"].toInteger());
             if (std::any_of(known.begin(), known.end(), [&](const QDateTime &k) { return qAbs(k.secsTo(t)) < 900; }))
                 continue;
+            const auto add = [&](const QString &title, const QString &source, const QJsonArray &packages) {
+                rows << Row{t, {{"title", title}, {"state", o["status"] == "Ok" ? "done" : "failed"}, {"kind", 99}, {"summary", "Source: " + source}, {"packages", packages}}};
+            };
+            QMap<QString, QJsonArray> parts; // the packages of an update of Lin09 are one row
             for (const auto &y : o["packages"].toArray()) {
                 const auto p = y.toObject();
                 if (p["action"] != "Upgrade")
                     continue;
                 const auto m = nevra.match(p["nevra"].toString());
-                rows << Row{t, {{"title", QString("Update for %1 (%2)").arg(m.captured(1), m.captured(2))}, {"state", o["status"] == "Ok" ? "done" : "failed"}, {"kind", 99}, {"summary", "Source: " + p["repository"].toString()}, {"packages", QJsonArray{p["nevra"].toString()}}}};
+                const QJsonArray package{m.captured(1) + ' ' + m.captured(2) + '-' + m.captured(3)};
+                if (const auto kb = kbNumber(package); !kb.isEmpty())
+                    parts[kb] << package.first();
+                else
+                    add(QString("Update for %1 (%2)").arg(m.captured(1), m.captured(2)), p["repository"].toString(), {p["nevra"].toString()});
             }
+            for (auto i = parts.cbegin(); i != parts.cend(); ++i)
+                add(numbered(i.key()), "lin09", i.value());
         }
         std::stable_sort(rows.begin(), rows.end(), [](const Row &a, const Row &b) { return a.t > b.t; });
         for (const auto &r : rows) {
@@ -796,6 +832,7 @@ private:
     }
     QTreeWidget *m_tree;
     QLabel *m_wait;
+    QHash<QString, QString> m_numbers; // "lin09-apps 1.0-3" and "KB1001001"
 };
 }
 

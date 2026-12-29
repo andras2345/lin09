@@ -22,7 +22,7 @@ public:
     QVBoxLayout *page(const QString &heading, const QString &text = {});
     /// The page for work that takes a while. setProgress() moves its bar.
     void workPage(const QString &heading, const QString &text);
-    void setProgress(qreal value, const QString &text = {}); ///< 0 to 1; the bar goes there softly
+    void setProgress(qreal value, const QString &text = {}); ///< 0 to 1; the bar goes there softly. Below 0 it only moves, for work without a known end
     QPushButton *addButton(const QString &text, std::function<void()> action, bool isDefault = false); ///< from left to right
     void addFoot(QWidget *w);                                   ///< at the left of the buttons
     void setBack(std::function<void()> action);                 ///< for this page only

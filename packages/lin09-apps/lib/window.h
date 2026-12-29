@@ -34,6 +34,7 @@ public:
     void setGlassBar(GlassBar *bar);                  ///< the top of the window becomes glass
     void setFrame(bool title, bool icon);             ///< what the frame shows
     void setCloseOnly();                              ///< no buttons for Minimize and Maximize
+    bool closeOnly() const;
     void setBack(QAction *action);                    ///< the round button of a wizard, at the left in the title bar
     void addQuick(QChar letter, QAction *action);     ///< a button in the title bar: s save, u undo, r redo, n new, o open, p print
     void setStartSize(const QSize &size);             ///< and remembers what the user makes of it

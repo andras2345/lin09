@@ -77,6 +77,8 @@ public:
     QDateTime installed() const;
 
     static QJsonArray log();     ///< what was installed: title, kind, important, time, state (waiting, done, failed), packages
+    /// The highest number of an update for Lin09, like "KB1001001", in addresses of articles or in changelogs
+    static QString kbNumber(const QStringList &texts);
     /// What the installation at the last start has done. Tells it only once.
     void lastResult(std::function<void(bool ok, int number, const QString &error)> then);
 

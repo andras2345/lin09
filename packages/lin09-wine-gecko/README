@@ -1,0 +1,11 @@
+Wine Gecko
+==========
+
+Wine shows web pages, help files and parts of the windows of many programs with
+Gecko, the engine of the Mozilla project. The Wine project adapted and compiled
+it. Lin09 passes its files on without a change.
+
+  Files:        https://dl.winehq.org/wine/wine-gecko/2.47.4/
+  Source code:  https://dl.winehq.org/wine/wine-gecko/2.47.4/wine-gecko-2.47.4-src.tar.xz
+  License:      Mozilla Public License 2.0 (LICENSE). The page about:license
+                inside Gecko lists the licenses of the parts that others wrote.

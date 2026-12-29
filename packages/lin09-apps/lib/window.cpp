@@ -3,6 +3,7 @@
 #include "glass.h"
 #include "look.h"
 #include "qwayland-appmenu.h"
+#include "qwayland-xdg-toplevel-tag-v1.h"
 #include <KSharedConfig>
 #include <KWindowEffects>
 #include <QCoreApplication>
@@ -30,6 +31,20 @@ public:
     {
         static AppMenuManager *m = QGuiApplication::platformName().startsWith("wayland") ? new AppMenuManager : nullptr;
         return m && m->isActive() ? m : nullptr;
+    }
+};
+
+/// KWin maximizes every window that can be resized: with a double-click on the title, at the upper edge of the screen, with
+/// the keyboard. Small windows get a name, and a rule for it (kwinrulesrc in lin09-desktop) forbids that.
+class WindowNames : public QWaylandClientExtensionTemplate<WindowNames>, public QtWayland::xdg_toplevel_tag_manager_v1
+{
+public:
+    WindowNames() : QWaylandClientExtensionTemplate<WindowNames>(1) { initialize(); }
+    static void nameSmall(const QNativeInterface::Private::QWaylandWindow *w)
+    {
+        static auto *names = QGuiApplication::platformName().startsWith("wayland") ? new WindowNames : nullptr;
+        if (auto *t = names && names->isActive() ? w->surfaceRole<::xdg_toplevel>() : nullptr)
+            names->set_toplevel_tag(t, "lin09-small");
     }
 };
 
@@ -62,6 +77,12 @@ public:
         if (auto w = m_attached->nativeInterface<QNativeInterface::Private::QWaylandWindow>()) {
             connect(w, &QNativeInterface::Private::QWaylandWindow::surfaceCreated, this, [this] { drop(); send(); m_window->updateBlur(); });
             connect(w, &QNativeInterface::Private::QWaylandWindow::surfaceDestroyed, this, &Link::drop);
+            connect(w, &QNativeInterface::Private::QWaylandWindow::surfaceRoleCreated, this, [this, w] {
+                if (closeOnly)
+                    WindowNames::nameSmall(w);
+            });
+            if (closeOnly)
+                WindowNames::nameSmall(w);
             if (w->surface())
                 send();
         }
@@ -149,6 +170,8 @@ public:
             if (QWindow *h = static_cast<QWidget *>(o)->windowHandle())
                 if (auto w = h->nativeInterface<QNativeInterface::Private::QWaylandWindow>()) {
                     connect(w, &QNativeInterface::Private::QWaylandWindow::surfaceCreated, o, [this, o, w] { send(o, w); });
+                    connect(w, &QNativeInterface::Private::QWaylandWindow::surfaceRoleCreated, o, [w] { WindowNames::nameSmall(w); });
+                    WindowNames::nameSmall(w);
                     send(o, w);
                 }
         }
@@ -202,7 +225,7 @@ void GlassBar::mousePressEvent(QMouseEvent *e)
 
 void GlassBar::mouseDoubleClickEvent(QMouseEvent *e)
 {
-    if (e->button() == Qt::LeftButton)
+    if (auto *w = qobject_cast<Window *>(window()); e->button() == Qt::LeftButton && !(w && w->closeOnly()))
         window()->isMaximized() ? window()->showNormal() : window()->showMaximized();
 }
 
@@ -225,6 +248,8 @@ void Window::setFrame(bool title, bool icon)
     m_link->icon = icon;
     updateHints();
 }
+
+bool Window::closeOnly() const { return m_link->closeOnly; }
 
 void Window::setCloseOnly()
 {

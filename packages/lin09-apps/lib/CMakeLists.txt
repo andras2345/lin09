@@ -1,6 +1,7 @@
 # What Lin09's apps share: windows with glass at the top, address bar, ribbon, dialogs
 add_library(lin09ui SHARED app.cpp window.cpp widgets.cpp ribbon.cpp dialogs.cpp rundialog.cpp admin.cpp accounts.cpp userfolders.cpp system.cpp packages.cpp sound.cpp firewall.cpp wizard.cpp propertysheet.cpp fonts.cpp wine.cpp windowsfile.cpp)
-qt6_generate_wayland_protocol_client_sources(lin09ui PRIVATE_CODE FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/appmenu.xml)
+qt6_generate_wayland_protocol_client_sources(lin09ui PRIVATE_CODE FILES ${PLASMA_WAYLAND_PROTOCOLS_DIR}/appmenu.xml
+    ${WaylandProtocols_DATADIR}/stable/xdg-shell/xdg-shell.xml ${WaylandProtocols_DATADIR}/staging/xdg-toplevel-tag/xdg-toplevel-tag-v1.xml)
 set_target_properties(lin09ui PROPERTIES VERSION 1.0 SOVERSION 1)
 target_include_directories(lin09ui PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(lin09ui PUBLIC Qt6::Widgets Qt6::DBus Lin09::lin09glass KF6::ConfigCore KF6::ConfigGui KF6::CoreAddons KF6::GuiAddons

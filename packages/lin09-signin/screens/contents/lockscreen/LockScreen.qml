@@ -14,7 +14,9 @@ Item {
     property bool present: false
     // the locker has asked for the password, and nobody has answered yet
     property bool asked: false
+    // what was typed, until the locker asks for it. It can be empty.
     property string answer
+    property bool answered: false
     // it opened without a password, so one more click opens the desktop
     property bool open: false
     implicitWidth: 800; implicitHeight: 600
@@ -24,12 +26,16 @@ Item {
         rest.restart();
     }
     function send() {
-        if (!answer || !asked || authenticator.inPasswordDelay)
+        if (!answered || !asked || authenticator.inPasswordDelay)
             return;
         const text = answer;
-        answer = "";
+        forget();
         asked = false;
         authenticator.respond(text);
+    }
+    function forget() {
+        answer = "";
+        answered = false;
     }
     function note(text) {
         if (text && !page.remark.includes(text))
@@ -55,19 +61,31 @@ Item {
                 root.present = false;
         }
     }
-    // The locker may end its question; it starts again as long as somebody is there.
-    Timer { interval: 1000; repeat: true; running: root.present && !authenticator.unlocked; onTriggered: authenticator.startAuthenticating() }
+    // The locker needs a moment until it can ask, and it may end its question. It starts again as long as somebody is there.
+    Timer { interval: 250; repeat: true; running: root.present && !authenticator.unlocked; onTriggered: authenticator.startAuthenticating() }
+    // Never wait for good: without a result the password can be typed again.
+    Timer {
+        interval: 60000
+        running: page.working && !authenticator.unlocked
+        onTriggered: {
+            root.present = false;
+            root.forget();
+            page.fail("Lin09 could not check the password. Type it again.");
+            root.touched();
+        }
+    }
 
     Connections {
         target: authenticator
+        // An answer in the same moment would get lost: the locker waits for it only after these signals.
         function onPromptForSecretChanged() {
             root.asked = authenticator.promptForSecret !== "";
-            root.send();
+            Qt.callLater(root.send);
         }
         function onPromptChanged() {
             root.asked = authenticator.prompt !== "";
             root.note(authenticator.prompt);
-            root.send();
+            Qt.callLater(root.send);
         }
         function onInPasswordDelayChanged() { root.send(); }
         function onInfoMessageChanged() { root.note(authenticator.infoMessage); }
@@ -77,7 +95,7 @@ Item {
             if (kind !== 0)
                 return;                  // a finger or a card, not the password
             root.asked = false;
-            root.answer = "";
+            root.forget();
             page.fail("The password is incorrect.");
             if (root.present)
                 authenticator.startAuthenticating();
@@ -138,6 +156,7 @@ Item {
                 return;
             }
             root.answer = password;
+            root.answered = true;
             root.send();
         }
         Keys.onPressed: event => { root.touched(); event.accepted = false; }

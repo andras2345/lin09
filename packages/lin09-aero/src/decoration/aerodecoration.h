@@ -4,13 +4,14 @@
 #include "glass.h"
 #include <KDecoration3/Decoration>
 #include <KDecoration3/DecorationButton>
+#include <QElapsedTimer>
 #include <QVariantAnimation>
 
 namespace Lin09
 {
 
-/// What an app of Lin09 tells the frame about itself, see lin09-apps/lib/glasswindow.cpp.
-/// It arrives as the object path of the window's menu: /org/lin09/window/<id>/g<height>/t<0|1>/i<0|1>/b<0|1>/q<letters>
+/// What an app of Lin09 tells the frame about itself, see lin09-apps/lib/window.cpp.
+/// It arrives as the object path of the window's menu: /org/lin09/window/<id>/g<height>/t<0|1>/i<0|1>/c/b<0|1>/q<letters>
 struct WindowHints {
     qreal glassTop = 0;   ///< height of the glass that the app paints itself at the top
     bool title = true;    ///< the title is shown in the frame
@@ -49,6 +50,7 @@ private:
     void updateShadow();
     void readHints();
     void createButtons();
+    bool closeOnly() const; ///< a small window: neither Minimize nor Maximize
     static constexpr int BackButton = 100; ///< stands for the round button in quickAt()
     int quickAt(const QPointF &pos) const;
     QRectF quickRect(int i) const;
@@ -59,6 +61,7 @@ private:
     QMetaObject::Connection m_modalLink;
     WindowHints m_hints;
     int m_quickHover = -1, m_quickPressed = -1;
+    QElapsedTimer m_pressed;
     qreal m_active = 1; ///< 0 to 1, fades when the window gets or loses the focus
     QVariantAnimation *m_fade;
 };

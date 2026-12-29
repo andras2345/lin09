@@ -176,7 +176,7 @@ private:
     void work(bool install, const QStringList &names)
     {
         workPage(install ? "Installing languages" : "Uninstalling languages", "This might take several minutes.");
-        const auto progress = [this](qreal v, const QString &t) { setProgress(v, t + "..."); };
+        const auto progress = [this](qreal v, const QString &t) { setProgress(v > 0 ? v : -1, t + "..."); };
         const auto then = [=, this](const QString &e) {
             if (e == cancelled)
                 return choose(install);

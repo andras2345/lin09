@@ -5,8 +5,14 @@
 Usage: update-texts.py FOLDER > updateinfo.xml      (FOLDER has the packages of the update site)
 
 The text of an update is the newest entry of its package's changelog, so write that for people who only use Lin09. An
-entry with a line that begins with "Security:" makes it a security update. Add the file to the site before repomd.xml is
-signed: modifyrepo_c --mdtype=updateinfo updateinfo.xml FOLDER/repodata
+entry with a line that begins with "Security:" makes it a security update.
+
+The line "- Part of KB1001001" in the entry says to which update of Lin09 the package belongs. It is not shown; Lin09 Update
+gets the address of the article docs/updates/KB1001001.md instead ("More information"). The number is the version (10), the
+build (01) and the update for this build (001).
+
+Add the file to the site before repomd.xml is signed:
+modifyrepo_c --mdtype=updateinfo updateinfo.xml FOLDER/repodata
 """
 import pathlib
 import re
@@ -15,6 +21,8 @@ import sys
 import time
 import xml.etree.ElementTree as ET
 
+ARTICLES = 'https://github.com/andras2345/lin09/blob/main/docs/updates/'
+PART_OF = re.compile(r'^- Part of (KB\d{7})\n?', re.M)
 REBUILT = 'Made again for new versions of the parts of the system that it uses. Nothing else has changed.'
 FIELDS = ('name', 'epoch', 'version', 'release', 'arch', 'src', 'built', 'changes')
 TAGS = '\x1f'.join(('%{name}', '%{epochnum}', '%{version}', '%{release}', '%{arch}', '%{sourcerpm}', '%{buildtime}',
@@ -35,15 +43,22 @@ def packages(folder):
 
 
 def text_of(package):
+    """What is new, and the number of the update that it belongs to."""
     # a rebuild without changes has a second number: Release 5.12
     if re.match(r'\d+\.\d+(\.|$)', package['release']):
-        return REBUILT
-    return re.sub(r'\n\s+', ' ', package['changes'].split('\x1d')[0].strip())
+        return REBUILT, None
+    text = re.sub(r'\n\s+', ' ', package['changes'].split('\x1d')[0].strip())
+    number = PART_OF.search(text)
+    if not number:
+        return text, None
+    if not (pathlib.Path(__file__).parent.parent / 'docs/updates' / f'{number[1]}.md').exists():
+        sys.exit(f"{package['src']}: docs/updates/{number[1]}.md is missing")
+    return PART_OF.sub('', text).strip(), number[1]
 
 
 root = ET.Element('updates')
 for source, members in sorted(packages(sys.argv[1]).items()):
-    text = text_of(members[0])
+    text, number = text_of(members[0])
     name = source.removesuffix('.src.rpm')
     secure = re.search(r'^- Security:', text, re.M)
     update = ET.SubElement(root, 'update', {'from': 'lin09', 'status': 'stable', 'type': 'security' if secure else 'bugfix', 'version': '1'})
@@ -52,7 +67,9 @@ for source, members in sorted(packages(sys.argv[1]).items()):
     ET.SubElement(update, 'issued', date=time.strftime('%Y-%m-%d %H:%M:%S', time.gmtime(int(members[0]['built']))))
     ET.SubElement(update, 'severity').text = 'Important' if secure else 'None'
     ET.SubElement(update, 'description').text = text
-    ET.SubElement(update, 'references')
+    references = ET.SubElement(update, 'references')
+    if number:
+        ET.SubElement(references, 'reference', href=f'{ARTICLES}{number}.md', id=number, type='vendor', title=f'Update for Lin09 ({number})')
     collection = ET.SubElement(ET.SubElement(update, 'pkglist'), 'collection', short='lin09')
     ET.SubElement(collection, 'name').text = 'Lin09'
     for p in members:

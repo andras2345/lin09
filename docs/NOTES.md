@@ -21,8 +21,10 @@ Things that are not visible in the code and took time to find out. Versions: Qt 
 - An effect that paints a window at another size needs `Region(viewport.deviceRect())`. With `Region::infinite()` KWin cuts the window off at the wrong place.
 - KWin shows the outline of Aero Snap above all windows, and hides and destroys the window of `outline.qml` at once. So the sheet of glass is a `QtObject` with its window inside, and it leaves out the place of the dragged window.
 - A window that changes its own size keeps its middle in place. The KWin script `lin09-windows` keeps the corner instead.
+- KWin can maximize every window whose size can change, whatever buttons it has. Only a window rule stops that. Lin09's small windows get the tag `lin09-small` (`lib/window.cpp` in `lin09-apps`), and `/etc/xdg/kwinrulesrc` (`lin09-desktop`) keeps windows with this tag from being maximized. There is no rule against snapping: the effect `lin09-motion` turns it off while such a window is being dragged. For small windows of other programs, the frame (`aerodecoration.cpp`) takes the second press of a double-click.
 - Never write `kdeglobals` through `openConfig("kdeglobals")` with `KConfig::Global`. Use `KConfig::Notify`.
 - When somebody logs off, KWin asks all programs to close. After 10 seconds it sends the notification `cancellogout`, after 2 minutes it ends the programs by force. Closing that notification calls the log off off. The tray (`FlagSign.qml`) does this after 100 seconds, so nothing unsaved is lost.
+- The screen locker asks for the password with a signal, and only after that signal it starts to wait for the answer. An answer from inside the signal is lost, and nobody asks again. So `LockScreen.qml` answers a moment later, also with an empty password, and after a minute without a result it lets the user type again.
 - Open a menu when the mouse button is released. A menu that opens at the press takes the release away from the QML item, which then ignores the next click.
 - A Plasma style needs its own `colors` file. Without it, texts take their color from the color scheme, also on glass that is always dark.
 - Every frame of a gadget draws the whole desktop anew, and the start of any animation draws every window of plasmashell once. A gadget that changes every second must not animate small changes. `WAYLAND_DEBUG=client plasmashell` lists the frames as `commit`; on an idle desktop there is one per minute, for the clock, or one per second if its second hand is on.
@@ -50,6 +52,7 @@ Things that are not visible in the code and took time to find out. Versions: Qt 
 
 - `lin09-windowsprograms` starts Wine for .exe and .msi files. `/etc/binfmt.d/wine.conf` stands in for the file of the same name that Wine brings.
 - The folder with drive C: is made once for every user, without a display (`prepare()` in `lib/wine.cpp`). The wineserver of that run has to end before a program starts, or the program gets no window.
+- Fedora's Gecko for Wine (2.47.4-11) crashes as soon as a page opens. `lin09-wine-gecko` makes packages with the same names from the original files of the Wine project. Their Release is 90, and the next Version of Fedora's packages takes over again. `scripts/build-packages.sh` downloads the files (`downloads` has their addresses and checksums). Wine prefers a copy in drive C:, so a rule for `systemd-tmpfiles` removes that at sign-in.
 - Wine writes its registry to disk only every half a minute. A program that was just installed can take that long to show up in "Programs and Features".
 
 ## Qt
@@ -81,6 +84,7 @@ Things that are not visible in the code and took time to find out. Versions: Qt 
 - PackageKit answers only after it has read all package lists, and the first time it also downloads them. systemd would end it after 45 seconds, and its Qt library gives up after 25. So `lin09-desktop` gives the service ten minutes, and programs call `startPackageKit()` before anything else.
 - The build container has more packages than the machine that builds for the update site. To find a missing `BuildRequires`, build in a fresh `fedora:45` container.
 - The newest entry in the changelog of a package is the text that Lin09 Update shows for its update, so write it for people who only use Lin09. The entry of `lin09-release` comes first and stands for the whole build. `scripts/update-texts.py` puts the texts on the update site.
+- The line `- Part of KB1001001` in that entry names the update of Lin09 that the package belongs to. Every update needs its article `docs/updates/KB1001001.md`: `update-texts.py` makes the address for "More information" from it and stops without it. The numbers are the version (10), the build (01) and the update for this build (001). Lin09 Update reads the number from the addresses, and its history reads it from the changelogs of the installed packages.
 - An RPM macro must not be called `build`: it replaces the `%build` section.
 - RPM's build takes away the executable bit from files without a first line `#!`. Desktop icons need it: install them with `-m755`.
 

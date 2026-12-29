@@ -85,6 +85,7 @@ Installed Lin09 systems get updates from two places:
 | `lin09-apps` | the apps, the Control Panel, the setup and the first start |
 | `lin09-signin` | sign-in screen, lock screen and the screen for Ctrl+Alt+Delete |
 | `lin09-desktop` | default settings, All Programs menu, settings of the live system |
+| `lin09-wine-gecko` | web pages and help files in Windows programs, with the original files of the Wine project |
 
 ## Build
 

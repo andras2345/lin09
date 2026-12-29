@@ -77,6 +77,9 @@ void Wizard::setProgress(qreal value, const QString &text)
         return;
     if (!text.isEmpty())
         m_doing->setText(text.toHtmlEscaped());
+    m_bar->setMaximum(value < 0 ? 0 : 1000);
+    if (value < 0)
+        return;
     auto *move = m_bar->findChild<QPropertyAnimation *>();
     if (!move) {
         move = new QPropertyAnimation(m_bar, "value", m_bar);

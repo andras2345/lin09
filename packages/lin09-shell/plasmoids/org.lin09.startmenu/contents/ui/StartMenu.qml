@@ -514,6 +514,7 @@ AeroPopup {
                             else menu.all = !menu.all;
                         }
                         Keys.onRightPressed: event => { if (!menu.searching) places.first.forceActiveFocus(); else event.accepted = false; }
+                        Keys.onEscapePressed: event => { if (text === "") event.accepted = false; else text = ""; } // the second time it closes the menu
                         Text { anchors.verticalCenter: parent.verticalCenter; visible: search.text === ""; text: "Search programs and files"; color: "#6d7b8d"; font { pixelSize: 12; italic: true } }
                     }
                     Kirigami.Icon { anchors { right: parent.right; rightMargin: 5; verticalCenter: parent.verticalCenter } width: 16; height: 16; source: "edit-find"; visible: !menu.searching }

@@ -1,6 +1,6 @@
 Name:           lin09-apps
 Version:        1.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Lin09's own programs
 License:        GPL-2.0-or-later
 Source0:        %{name}-%{version}.tar.gz
@@ -11,6 +11,7 @@ BuildRequires:  extra-cmake-modules
 BuildRequires:  gcc-c++
 BuildRequires:  ninja-build
 BuildRequires:  plasma-wayland-protocols-devel
+BuildRequires:  wayland-protocols-devel
 BuildRequires:  qt6-qtbase-private-devel
 BuildRequires:  qt6-rpm-macros
 BuildRequires:  systemd-rpm-macros
@@ -273,6 +274,11 @@ the search of the Start menu finds settings there.
 %{_datadir}/polkit-1/rules.d/lin09-setup.rules
 
 %changelog
+* Tue Dec 29 2026 Lin09 <lin09@localhost> - 1.0-3
+- Lin09 Update shows the numbers of the updates for Lin09
+- Turn Lin09 features on or off: the progress bar moves from the start
+- Part of KB1001001
+
 * Tue Dec 29 2026 Lin09 <lin09@localhost> - 1.0-2
 - Installing and uninstalling asks for the password again and works: Windows programs and other features, languages, Get Programs, Programs and Features, .rpm files
 - Windows programs: on a slow computer the preparation for the first program was cut off, and many programs did not open

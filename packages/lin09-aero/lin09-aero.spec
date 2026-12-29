@@ -2,7 +2,7 @@
 
 Name:           lin09-aero
 Version:        1.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Glass for Lin09: window frames, buttons and the taskbar
 License:        GPL-2.0-or-later
 Source0:        %{name}-%{version}.tar.gz
@@ -89,6 +89,11 @@ Header files and the CMake description of Lin09's glass.
 %{_libdir}/cmake/lin09glass/
 
 %changelog
+* Tue Dec 29 2026 Lin09 <lin09@localhost> - 1.0-3
+- Small windows that have only the Close button can no longer be maximized or snapped to the edges of the screen
+- Explorer's list on the taskbar no longer shows "Trash" beside "Recycle Bin"
+- Part of KB1001001
+
 * Tue Dec 29 2026 Lin09 <lin09@localhost> - 1.0-2
 - Windows open, close, minimize and come back with the shape, fading and speed measured in Windows 7
 - The taskbar and the desktop no longer draw without a pause in virtual machines and without a graphics driver

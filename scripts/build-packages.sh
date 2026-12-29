@@ -9,7 +9,7 @@ top=$(realpath "$(dirname "$0")/..")
 repo=$top/repo/lin09
 names=("$@")
 # Later packages need earlier ones to compile.
-((${#names[@]})) || names=(lin09-release lin09-artwork lin09-icons lin09-aero lin09-shell lin09-apps lin09-signin lin09-desktop)
+((${#names[@]})) || names=(lin09-release lin09-artwork lin09-icons lin09-aero lin09-shell lin09-apps lin09-signin lin09-desktop lin09-wine-gecko)
 
 python3 -I "$top/scripts/check-qml.py"
 
@@ -59,6 +59,15 @@ for name in "${names[@]}"; do
 		fi
 		;;
 	esac
+
+	# Files of others that are too large for this source. Each line has a checksum and an address.
+	if [[ -e $src/downloads ]]; then
+		while read -r sum url; do
+			file=$work/SOURCES/${url##*/}
+			curl --fail --silent --show-error --location --retry 3 --output "$file" "$url"
+			sha256sum --check --quiet <<<"$sum  $file" || { echo "$url is not the file that it was"; exit 1; }
+		done <"$src/downloads"
+	fi
 
 	tar --sort=name --owner=0 --group=0 --mtime='2026-12-27 00:00Z' \
 		-C "$work" -czf "$work/SOURCES/$name-$version.tar.gz" "$name-$version"

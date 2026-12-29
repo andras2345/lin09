@@ -111,7 +111,7 @@ private:
     {
         workPage("Turning on Windows programs", "Please wait. This might take several minutes.");
         addButton("Cancel", [this] { close(); });
-        Wine::install(this, [this](qreal v, const QString &t) { setProgress(v, t + "..."); }, [this](const QString &e) {
+        Wine::install(this, [this](qreal v, const QString &t) { setProgress(v > 0 ? v : -1, t + "..."); }, [this](const QString &e) {
             if (e == cancelled)
                 return offer();
             if (!e.isEmpty())

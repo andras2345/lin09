@@ -192,12 +192,15 @@ Item {
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton | Qt.RightButton
         property real startX: 0
+        property real startY: 0
         property int at: 0
+        function jump() { hold.done = true; button.bar.previews.close(); button.bar.jumps.show(button); }
         onEntered: button.bar.previews.enter(button)
         onExited: button.bar.previews.leave()
-        onPressed: mouse => { startX = mouse.x; at = button.index; hold.touched = false; }
+        onPressed: mouse => { startX = mouse.x; startY = mouse.y; at = button.index; hold.done = false; hold.touch = mouse.source !== Qt.MouseEventNotSynthesized; }
         onPositionChanged: mouse => {
-            if (!(pressedButtons & Qt.LeftButton)) return;
+            if (!(pressedButtons & Qt.LeftButton) || hold.done) return;
+            if (!button.dragging && startY - mouse.y > 20) { jump(); return; }
             if (!button.dragging && Math.abs(mouse.x - startX) > 10) {
                 button.dragX = button.x;
                 button.dragging = true;
@@ -211,19 +214,21 @@ Item {
         }
         onReleased: mouse => {
             if (button.dragging) { button.dragging = false; button.bar.tasks.syncLaunchers(); button.bar.publish(); return; }
-            if (!containsMouse || hold.touched) return;
-            if (mouse.button === Qt.RightButton) { button.bar.previews.close(); button.bar.jumps.show(button); }
+            if (!containsMouse || hold.done) return;
+            if (mouse.button === Qt.RightButton) jump();
             else if (mouse.button === Qt.MiddleButton) button.bar.tasks.requestNewInstance(button.bar.tasks.makeModelIndex(button.index));
             else button.bar.press(button.index, mouse.modifiers);
         }
         onCanceled: button.dragging = false
-        // a long touch opens the jump list, like the right button
+        // The jump list opens with the right button, by dragging the button up, and with a long touch. Not with a long press
+        // of the mouse: on a busy computer every click is one.
         Timer {
             id: hold
-            property bool touched: false
+            property bool touch: false
+            property bool done: false
             interval: 650
-            running: area.pressed && !button.dragging && area.pressedButtons === Qt.LeftButton
-            onTriggered: { touched = true; button.bar.previews.close(); button.bar.jumps.show(button); }
+            running: area.pressed && touch && !done && !button.dragging
+            onTriggered: area.jump()
         }
     }
     DropArea {

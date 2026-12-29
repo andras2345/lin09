@@ -18,6 +18,7 @@
 #include <chrono>
 #include <cmath>
 #include <map>
+#include <optional>
 
 #include "core/renderviewport.h"
 #include "cursor.h"
@@ -27,6 +28,7 @@
 #include "effect/effectwindow.h"
 #include "effect/offscreeneffect.h"
 #include "effect/timeline.h"
+#include "options.h"
 #include "scene/scene.h"
 #include "scene/windowitem.h"
 #include "window.h"
@@ -66,6 +68,7 @@ public:
         for (auto *w : windows)
             watch(w);
     }
+    ~WindowMotion() override { allowSnapping(true); }
     static bool supported() { return effects->isOpenGLCompositing() && effects->animationsSupported(); }
     bool isActive() const override { return !m_motions.empty(); }
     int requestedEffectChainPosition() const override { return 50; } // after the blur, so that it paints the glass first
@@ -326,7 +329,22 @@ private:
                 stop(w);
             if (w->isUserMove()) // after KWin has made it a closed hand
                 QMetaObject::invokeMethod(w, [w] { keepArrow(w); }, Qt::QueuedConnection);
+            // a small window without the button "Maximize" doesn't snap to the edges of the screen
+            allowSnapping(w->window()->tag() != QLatin1String("lin09-small") && !w->isModal());
         });
+        connect(w, &EffectWindow::windowFinishUserMovedResized, this, [this] { allowSnapping(true); });
+    }
+    /// For the window that is being dragged. KWin has only a setting for all windows.
+    void allowSnapping(bool allow)
+    {
+        if (allow == !m_snapping)
+            return;
+        if (!allow)
+            m_snapping = {options->electricBorderTiling(), options->electricBorderMaximize()};
+        options->setElectricBorderTiling(allow && m_snapping->first);
+        options->setElectricBorderMaximize(allow && m_snapping->second);
+        if (allow)
+            m_snapping.reset();
     }
     /// The pointer stays an arrow while it drags a window
     static void keepArrow(EffectWindow *w)
@@ -404,6 +422,7 @@ private:
 
     std::map<EffectWindow *, Motion> m_motions;
     QHash<EffectWindow *, Place> m_places;
+    std::optional<std::pair<bool, bool>> m_snapping; ///< the user's settings, to the sides and to the top, while they are off
 };
 
 KWIN_EFFECT_FACTORY_SUPPORTED(WindowMotion, "motion.json", return WindowMotion::supported();)

@@ -1,6 +1,6 @@
 Name:           lin09-signin
 Version:        1.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Sign-in screen and lock screen of Lin09
 License:        GPL-2.0-or-later
 Source0:        %{name}-%{version}.tar.gz
@@ -75,5 +75,9 @@ service, the checking of passwords and the locking itself are Plasma's.
 %{_datadir}/lin09/xdg/autostart/
 
 %changelog
+* Tue Dec 29 2026 Lin09 <lin09@localhost> - 1.0-2
+- The lock screen no longer stays at "Welcome" after Enter without a password, or after a password that was typed very quickly
+- Part of KB1001001
+
 * Tue Dec 29 2026 Lin09 <lin09@localhost> - 1.0-1
 - The Welcome screen

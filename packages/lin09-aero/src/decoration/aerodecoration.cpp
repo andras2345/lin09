@@ -7,9 +7,11 @@
 #include <KPluginFactory>
 #include <QDBusConnection>
 #include <QDBusMessage>
+#include <QGuiApplication>
 #include <QHoverEvent>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QStyleHints>
 
 K_PLUGIN_FACTORY_WITH_JSON(Lin09DecorationFactory, "aero.json", registerPlugin<Lin09::Decoration>();)
 
@@ -102,6 +104,12 @@ void Decoration::readHints()
     }
 }
 
+bool Decoration::closeOnly() const
+{
+    const auto w = window();
+    return m_hints.closeOnly || w->isModal() || (!w->isMinimizeable() && !w->isMaximizeable());
+}
+
 void Decoration::createButtons()
 {
     qDeleteAll(m_buttons);
@@ -116,7 +124,7 @@ void Decoration::createButtons()
         // as in Windows: no Minimize and Maximize when a window can do neither
         if (type == DecorationButtonType::ContextHelp && !w->providesContextHelp())
             continue;
-        if ((type == DecorationButtonType::Minimize || type == DecorationButtonType::Maximize) && (w->isModal() || m_hints.closeOnly || (!w->isMinimizeable() && !w->isMaximizeable())))
+        if ((type == DecorationButtonType::Minimize || type == DecorationButtonType::Maximize) && closeOnly())
             continue;
         auto b = new Button(type, this, this);
         if (type == DecorationButtonType::Maximize)
@@ -334,6 +342,12 @@ void Decoration::mousePressEvent(QMouseEvent *event)
         return;
     }
     KDecoration3::Decoration::mousePressEvent(event);
+    // KWin maximizes with a double-click whatever can be resized. For small windows it does not get the second click.
+    if (event->button() == Qt::LeftButton && !event->isAccepted() && closeOnly()) {
+        if (m_pressed.isValid() && m_pressed.elapsed() <= QGuiApplication::styleHints()->mouseDoubleClickInterval())
+            event->accept();
+        m_pressed.start();
+    }
 }
 void Decoration::mouseReleaseEvent(QMouseEvent *event)
 {

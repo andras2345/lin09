@@ -10,6 +10,7 @@
 #include <KIO/Global>
 #include <KService>
 #include <KServiceAction>
+#include <KUser>
 #include <LayerShellQt/Window>
 #include <Plasma/Applet>
 #include <Plasma/Containment>
@@ -120,15 +121,18 @@ QVariantList ShellHelper::jumpList(const QUrl &launcher)
     };
 
     if (service->categories().contains(u"FileManager"_s)) {
-        // the file manager offers the places
+        // the file manager offers the places; the Recycle Bin is one of its tasks
         QVariantList list;
         KFilePlacesModel places;
+        const KUser me;
+        const QString full = me.property(KUser::FullName).toString();
         for (int i = 0; i < places.rowCount() && list.size() < 10; i++) {
             const QModelIndex idx = places.index(i, 0);
             const QUrl url = places.url(idx);
-            if (places.isHidden(idx) || url.scheme().startsWith("recently"_L1) || !url.isValid())
+            if (places.isHidden(idx) || url.scheme().startsWith("recently"_L1) || url.scheme() == "trash"_L1 || !url.isValid())
                 continue;
-            add(list, places.text(idx), idx.data(KFilePlacesModel::IconNameRole).toString(), url.toDisplayString(QUrl::PreferLocalFile), openWith(url));
+            const bool home = url.isLocalFile() && QDir::cleanPath(url.toLocalFile()) == QDir::homePath();
+            add(list, !home ? places.text(idx) : full.isEmpty() ? me.loginName() : full, idx.data(KFilePlacesModel::IconNameRole).toString(), url.toDisplayString(QUrl::PreferLocalFile), openWith(url));
         }
         sections << QVariantMap{{u"title"_s, u"frequent"_s}, {u"items"_s, list}};
     } else {

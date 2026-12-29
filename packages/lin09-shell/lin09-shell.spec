@@ -1,6 +1,6 @@
 Name:           lin09-shell
 Version:        1.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Taskbar, Start menu, gadgets and window effects of Lin09
 License:        GPL-2.0-or-later
 Source0:        %{name}-%{version}.tar.gz
@@ -34,6 +34,11 @@ of windows. All of them run in Plasma and KWin.
 %{_datadir}/plasma/plasmoids/org.lin09.*/
 
 %changelog
+* Tue Dec 29 2026 Lin09 <lin09@localhost> - 1.0-3
+- Start menu: Esc clears the search first. A second Esc closes the menu
+- Taskbar: a slow click starts the program and no longer opens its list. Dragging the button up opens the list
+- Part of KB1001001
+
 * Tue Dec 29 2026 Lin09 <lin09@localhost> - 1.0-2
 - The loudspeaker beside the clock has a red cross when there are no speakers or headphones
 - The clock gadget starts without the second hand. Its options turn it on

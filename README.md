@@ -22,7 +22,7 @@ Lin09 is a Linux distribution with the glass look and the working habits of the 
   <img src="docs/screenshots/setup.png" alt="The first page of the setup with Install now and Try Lin09 without installing" width="420"><br>Setup
 </p>
 
-## What makes it different
+## Features
 
 - **Glass windows.** Real blur, light streaks and glowing buttons. Windows swing open, fall away to their button on the taskbar, and stretch to their new place when you maximize or snap them.
 - **The desktop habits you know.** Aero Snap, Shake, Peek, a glass Alt+Tab with live previews, and Flip 3D.

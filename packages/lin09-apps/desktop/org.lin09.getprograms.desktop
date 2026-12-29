@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Get Programs
+GenericName=Software
+Comment=Finds programs on the internet and installs them.
+Exec=lin09-getprograms %U
+Icon=org.lin09.getprograms
+Categories=Qt;KDE;System;PackageManager;X-Lin09-Programs;
+Keywords=software;store;install;download;apps;games;flathub;package;
+MimeType=application/x-rpm;application/x-redhat-package-manager;application/vnd.flatpak.ref;x-scheme-handler/appstream;
+StartupNotify=true

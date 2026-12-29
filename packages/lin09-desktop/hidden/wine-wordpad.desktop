@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Wine wordpad
+Exec=wine wordpad
+Icon=wine
+NoDisplay=true

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Character Map
+GenericName=Special Characters
+Comment=Selects special characters and copies them to your document.
+Exec=lin09-charmap
+Icon=org.lin09.charmap
+Categories=Qt;KDE;Utility;X-Lin09-SystemTools;
+Keywords=symbols;unicode;emoji;letters;accents;special;
+StartupNotify=true

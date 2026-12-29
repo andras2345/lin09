@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Description": "Glass window frames for Lin09",
+        "Description[hu]": "Üveg ablakkeretek a Lin09-hez",
+        "EnabledByDefault": true,
+        "Id": "org.lin09.aero",
+        "License": "GPL",
+        "Name": "Lin09 Aero"
+    },
+    "org.kde.kdecoration3": {
+        "blur": true,
+        "recommendedBorderSize": "Normal",
+        "styles": [
+            "shadow",
+            "titled"
+        ]
+    }
+}

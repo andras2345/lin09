@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Lin09"
+            }
+        ],
+        "Category": "Fun and Games",
+        "Description": "Push the tiles of a picture back into their order.",
+        "EnabledByDefault": true,
+        "Icon": "lin09-gadget-puzzle",
+        "Id": "org.lin09.gadget.puzzle",
+        "License": "GPL-2.0+",
+        "Name": "Picture Puzzle",
+        "Version": "1.0"
+    },
+    "X-Lin09-Sizes": "146x160",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

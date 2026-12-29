@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Lin09"
+            }
+        ],
+        "Category": "Environment and Weather",
+        "Description": "See the weather of any place in the world, today and on the next days.",
+        "EnabledByDefault": true,
+        "Icon": "lin09-gadget-weather",
+        "Id": "org.lin09.gadget.weather",
+        "License": "GPL-2.0+",
+        "Name": "Weather",
+        "Version": "1.0"
+    },
+    "X-Lin09-Sizes": "146x84;146x160",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

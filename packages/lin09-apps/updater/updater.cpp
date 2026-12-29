@@ -1,0 +1,749 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+#include "updater.h"
+#include "app.h"
+#include "system.h"
+#include <KConfigGroup>
+#include <KOSRelease>
+#include <KSharedConfig>
+#include <PackageKit/Daemon>
+#include <PackageKit/Details>
+#include <PackageKit/Offline>
+#include <PackageKit/Transaction>
+#include <QDBusPendingCallWatcher>
+#include <QDir>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QProcess>
+#include <QRegularExpression>
+#include <QSaveFile>
+#include <QStandardPaths>
+#include <QTimer>
+
+using namespace Lin09;
+using PackageKit::Daemon;
+using PackageKit::Offline;
+using PackageKit::Transaction;
+
+// ---------------------------------------------------------------- settings and state
+
+static KConfigGroup stateGroup()
+{
+    auto c = KSharedConfig::openConfig("lin09-updaterc", KConfig::SimpleConfig);
+    c->reparseConfiguration();
+    return c->group("State");
+}
+static KConfigGroup settingsGroup() { return KSharedConfig::openConfig("lin09-updaterc", KConfig::SimpleConfig)->group("Settings"); }
+/// The page "More update settings" and Discover use this file
+static KConfigGroup sharedGroup() { return KSharedConfig::openConfig("PlasmaDiscoverUpdates")->group("Global"); }
+
+namespace UpdateSettings
+{
+Mode mode()
+{
+    auto g = sharedGroup();
+    g.config()->reparseConfiguration();
+    if (g.readEntry("RequiredNotificationInterval", 86400) < 0)
+        return Never;
+    if (g.readEntry("UseUnattendedUpdates", false))
+        return Automatic;
+    return settingsGroup().readEntry("Download", false) ? Download : Ask;
+}
+void setMode(Mode m)
+{
+    auto g = sharedGroup();
+    const int now = g.readEntry("RequiredNotificationInterval", 86400);
+    if (m == Never)
+        g.writeEntry("RequiredNotificationInterval", -1, KConfig::Notify);
+    else if (now < 0)
+        g.writeEntry("RequiredNotificationInterval", 86400, KConfig::Notify);
+    g.writeEntry("UseUnattendedUpdates", m == Automatic, KConfig::Notify);
+    g.config()->syncNow();
+    auto s = settingsGroup();
+    s.writeEntry("Download", m == Download, KConfig::Notify);
+    s.config()->syncNow();
+}
+int days() { return qMax(1, sharedGroup().readEntry("RequiredNotificationInterval", 86400) / 86400); }
+void setDays(int days)
+{
+    auto g = sharedGroup();
+    g.writeEntry("RequiredNotificationInterval", days * 86400, KConfig::Notify);
+    g.config()->syncNow();
+}
+bool flag(const QString &name) { return settingsGroup().readEntry(name, true); }
+void setFlag(const QString &name, bool on)
+{
+    auto g = settingsGroup();
+    g.writeEntry(name, on, KConfig::Notify);
+    g.config()->syncNow();
+}
+}
+
+// ---------------------------------------------------------------- names
+
+QString Update::title() const
+{
+    const QString v = version.isEmpty() ? QString() : " (" + version + ")";
+    switch (kind) {
+    case Security: return "Security Update for " + name + v;
+    case Fix: return "Update for " + name + v;
+    case Feature: return "New version of " + name + v;
+    case Firmware: return "Firmware for " + name + v;
+    case App: return name + v;
+    }
+    return name;
+}
+QString Update::group() const { return kind == App ? "Apps from Flathub" : kind == Firmware ? "Firmware of devices" : "Lin09 and Fedora"; }
+bool Update::important() const
+{
+    switch (kind) {
+    case Security:
+    case Fix: return true;
+    case Feature: return UpdateSettings::flag("Recommended");
+    case App: return UpdateSettings::flag("Apps");
+    case Firmware: return false;
+    }
+    return true;
+}
+
+/// Packages whose own name says little
+static QString knownName(const QString &source)
+{
+    static const QHash<QString, QString> names{
+        {"kernel", "the Linux kernel"}, {"linux-firmware", "device firmware"}, {"glibc", "the C library"}, {"systemd", "the system services"}, {"mesa", "the graphics drivers"},
+        {"openssl", "OpenSSL"}, {"gnutls", "GnuTLS"}, {"nss", "the network security services"}, {"ca-certificates", "the certificates of websites"}, {"NetworkManager", "network connections"},
+        {"wpa_supplicant", "Wi-Fi security"}, {"bluez", "Bluetooth"}, {"cups", "printing"}, {"cups-filters", "printing filters"}, {"hplip", "HP printers"}, {"gutenprint", "printer drivers"},
+        {"pipewire", "sound"}, {"wireplumber", "sound devices"}, {"alsa-lib", "the sound library"}, {"gstreamer1", "media playback"}, {"ffmpeg", "media formats"}, {"flatpak", "Flatpak apps"},
+        {"selinux-policy", "the security policy"}, {"dnf5", "the package manager"}, {"PackageKit", "the update service"}, {"rpm", "the package system"}, {"grub2", "the boot loader"},
+        {"shim", "Secure Boot"}, {"microcode_ctl", "Intel processors"}, {"dracut", "the start of the system"}, {"plymouth", "the start screen"}, {"polkit", "permissions"}, {"fwupd", "the firmware updater"},
+        {"git", "Git"}, {"curl", "curl"}, {"tzdata", "time zones"}, {"hwdata", "the names of devices"}, {"samba", "Windows file sharing"}, {"firewalld", "the firewall"}, {"openssh", "OpenSSH"},
+        {"webkitgtk", "WebKit"}, {"qt6-qtwebengine", "the web page viewer"}, {"xorg-x11-server-Xwayland", "older X11 programs"}, {"vim", "Vim"}, {"perl", "Perl"}, {"expat", "Expat"}, {"tpm2-tss", "the TPM"},
+        {"openh264", "the H.264 video decoder"}, {"mozilla-openh264", "H.264 video in Firefox"}, {"dbus", "D-Bus"},
+        {"lin09-aero", "Lin09's windows"}, {"lin09-shell", "Lin09's desktop"}, {"lin09-apps", "Lin09's apps"}, {"lin09-icons", "Lin09's icons and sounds"}, {"lin09-artwork", "Lin09's pictures"},
+        {"lin09-desktop", "Lin09's settings"}, {"lin09-signin", "Lin09's sign-in screen"}, {"lin09-release", "Lin09"}, {"fedora-release", "Fedora"}, {"fedora-repos", "the update sources"},
+    };
+    if (names.contains(source))
+        return names[source];
+    static const QRegularExpression python("^python3?(\\.\\d+)?$"), java("^java-.*openjdk$");
+    if (python.match(source).hasMatch())
+        return "Python";
+    if (java.match(source).hasMatch())
+        return "Java";
+    return source;
+}
+
+static bool isOwn(const QString &source) { return source.startsWith("lin09-"); }
+
+/// Program names and pictures of packages that have an entry in the Start menu
+static QHash<QString, QPair<QString, QString>> menuNames(const QString &owners, const QStringList &files)
+{
+    QHash<QString, QPair<QString, QString>> h;
+    const auto l = owners.split('\n');
+    for (int i = 0; i < files.size() && i < l.size(); ++i) {
+        const KConfig c(files[i], KConfig::SimpleConfig);
+        const auto g = c.group("Desktop Entry");
+        if (!g.readEntry("NoDisplay", false) && !g.readEntry("Hidden", false) && !h.contains(l[i]))
+            h.insert(l[i], {g.readEntry("Name"), g.readEntry("Icon")});
+    }
+    return h;
+}
+
+// ---------------------------------------------------------------- the search
+
+Updater *Updater::self()
+{
+    static auto *u = new Updater;
+    return u;
+}
+Updater::Updater() : QObject(qApp)
+{
+    packagesMayAsk();
+    connect(Daemon::global()->offline(), &Offline::changed, this, [this] {
+        if (Daemon::global()->offline()->updateTriggered() && (m_state == Unknown || m_state == UpToDate || m_state == Available))
+            set(Restart);
+        else if (!Daemon::global()->offline()->updateTriggered() && m_state == Restart)
+            check(false);
+    });
+}
+void Updater::set(State s)
+{
+    m_state = s;
+    Q_EMIT changed();
+}
+QDateTime Updater::checked() const { return stateGroup().readEntry("Checked", QDateTime()); }
+QDateTime Updater::installed() const { return stateGroup().readEntry("Installed", QDateTime()); }
+
+QList<Update *> Updater::list(bool important, bool withHidden)
+{
+    QList<Update *> l;
+    for (auto &u : updates)
+        if (u.important() == important && (withHidden || !u.hidden))
+            l << &u;
+    return l;
+}
+
+void Updater::fail(const QString &what, const QString &text, bool checking)
+{
+    error = what, errorText = text.trimmed(), failedChecking = checking;
+    static const QList<int> network{Transaction::ErrorNoNetwork, Transaction::ErrorPackageDownloadFailed, Transaction::ErrorRepoNotAvailable, Transaction::ErrorNoMoreMirrorsToTry, Transaction::ErrorCannotFetchSources, Transaction::ErrorNoCache};
+    if (Daemon::global()->networkState() == Daemon::NetworkOffline && (network.contains(m_code) || text.contains("cacheonly")))
+        errorText = "Your computer is not connected to the Internet. Connect it and try again.";
+    set(Failed);
+}
+
+void Updater::check(bool lookOnline)
+{
+    if (m_state == Checking || m_state == Working)
+        return;
+    m_found.clear(), m_packages.clear(), m_apps.clear(), m_firmware.clear();
+    error.clear(), errorText.clear(), m_code = 0;
+    phase = "Checking for updates...";
+    percent = -1;
+    m_cancelled = false;
+    m_open = 3;
+    note.clear();
+    QTimer::singleShot(20000, this, [this, round = ++m_round] {
+        if (round != m_round || m_state != Checking)
+            return;
+        note = "The lists of all packages are downloaded first. This can take a few minutes.";
+        Q_EMIT progress();
+    });
+    set(Checking);
+    startPackageKit(this, [this, lookOnline](const QString &wrong) {
+        if (!wrong.isEmpty())
+            return fail("Lin09 could not search for new updates", wrong, true);
+        if (!lookOnline)
+            return findPackages();
+        auto *t = Daemon::refreshCache(true);
+        connect(t, &Transaction::errorCode, this, [this](Transaction::Error e, const QString &d) { m_code = e, errorText = d; });
+        connect(t, &Transaction::finished, this, [this](Transaction::Exit e) {
+            if (e != Transaction::ExitSuccess)
+                return fail("Lin09 could not search for new updates", errorText, true);
+            auto g = stateGroup();
+            g.writeEntry("Checked", QDateTime::currentDateTime(), KConfig::Notify);
+            g.config()->syncNow();
+            findPackages();
+        });
+    });
+    findApps();
+    findFirmware(lookOnline);
+}
+
+void Updater::findPackages()
+{
+    auto *t = Daemon::getUpdates();
+    connect(t, &Transaction::package, this, [this](Transaction::Info info, const QString &id, const QString &summary) { m_found[id] = {id, summary, {}, int(info), 0, {}, {}}; });
+    connect(t, &Transaction::errorCode, this, [this](Transaction::Error e, const QString &d) { m_code = e, errorText = d; });
+    connect(t, &Transaction::finished, this, [this](Transaction::Exit e) {
+        if (e != Transaction::ExitSuccess)
+            return fail("Lin09 could not search for new updates", errorText, true);
+        if (m_found.isEmpty())
+            return partDone();
+        // sizes, texts, and which packages belong together
+        auto *left = new int(3);
+        const auto one = [this, left] {
+            if (--*left)
+                return;
+            delete left;
+            runLater(this, "rpm", {"-qa", "--qf", "%{NAME}\\t%{SOURCERPM}\\n"}, [this](int, const QString &out) {
+                QHash<QString, QString> sources;
+                static const QRegularExpression tail("-[^-]+-[^-]+\\.src\\.rpm$");
+                for (const auto &l : out.split('\n'))
+                    if (const int i = l.indexOf('\t'); i > 0)
+                        sources.insert(l.left(i), l.mid(i + 1).remove(tail));
+                groupPackages(sources);
+            });
+        };
+        const auto ids = m_found.keys();
+        auto *d = Daemon::getDetails(ids);
+        connect(d, &Transaction::details, this, [this](const PackageKit::Details &v) {
+            if (m_found.contains(v.packageId()))
+                m_found[v.packageId()].size = v.value("download-size", v.value("size")).toLongLong();
+        });
+        connect(d, &Transaction::finished, this, one);
+        auto *u = Daemon::getUpdatesDetails(ids);
+        connect(u, &Transaction::updateDetail, this, [this](const QString &id, const QStringList &, const QStringList &, const QStringList &vendor, const QStringList &bugs, const QStringList &cves, Transaction::Restart, const QString &text, const QString &, Transaction::UpdateState, const QDateTime &issued, const QDateTime &) {
+            if (!m_found.contains(id))
+                return;
+            auto &f = m_found[id];
+            f.text = text.trimmed(), f.date = issued.date(), f.links = cves + vendor + bugs;
+        });
+        connect(u, &Transaction::finished, this, one);
+        // is something ready from the last time?
+        auto *off = Daemon::global()->offline();
+        if (!off->updatePrepared()) {
+            m_ready.clear();
+            one();
+        } else {
+            connect(off, &Offline::preparedUpdates, this, [this, one](const QStringList &l) { m_ready = l, one(); }, Qt::SingleShotConnection);
+            off->getPrepared();
+        }
+    });
+}
+
+void Updater::groupPackages(const QHash<QString, QString> &sources)
+{
+    const QDir dir("/usr/share/applications");
+    QStringList files;
+    for (const auto &f : dir.entryList({"*.desktop"}, QDir::Files))
+        files << dir.filePath(f);
+    runLater(this, "rpm", QStringList{"-qf", "--qf", "%{NAME}\\n"} + files, [this, sources, files](int, const QString &owners) {
+        const auto menu = menuNames(owners, files);
+        // the package lin09-release carries the number of the build: "1.0-3.fc45" is build 3
+        QString release;
+        for (const auto &f : std::as_const(m_found))
+            if (Daemon::packageName(f.id) == "lin09-release")
+                release = Daemon::packageVersion(f.id).section(':', -1);
+        // what was released together belongs together, and so do all parts of Lin09
+        QHash<QString, QStringList> groups;
+        for (const auto &f : std::as_const(m_found)) {
+            const auto package = Daemon::packageName(f.id), source = sources.value(package, package);
+            groups[isOwn(source) ? QStringLiteral("\nlin09") : f.text.isEmpty() ? "\n" + source : f.date.toString(Qt::ISODate) + f.text] << f.id;
+        }
+        for (const auto &ids : std::as_const(groups)) {
+            Update u;
+            u.ids = ids;
+            std::sort(u.ids.begin(), u.ids.end());
+            QHash<QString, QStringList> bySource;
+            QMap<QString, QString> texts; // by source
+            int level = 9;
+            for (const auto &id : std::as_const(u.ids)) {
+                const auto &f = m_found[id];
+                const auto package = Daemon::packageName(id);
+                const auto source = sources.value(package, package);
+                bySource[source] << id;
+                texts[source] = f.text;
+                u.packages << package + " " + Daemon::packageVersion(id).section(':', -1);
+                u.size += f.size;
+                const int k = f.info == Transaction::InfoSecurity || f.info == Transaction::InfoCritical ? Update::Security : f.info == Transaction::InfoBugfix || f.info == Transaction::InfoImportant ? Update::Fix : Update::Feature;
+                level = qMin(level, k);
+                u.text = f.text, u.date = u.date.isValid() ? qMax(u.date, f.date) : f.date, u.links = f.links;
+            }
+            u.kind = Update::Kind(level);
+            // the source that says best what this is: with a program, then with the most packages
+            QString main;
+            int best = -1;
+            for (auto i = bySource.cbegin(); i != bySource.cend(); ++i) {
+                bool program = false;
+                for (const auto &id : i.value())
+                    program |= menu.contains(Daemon::packageName(id));
+                const int points = (program ? 1000 : 0) + (knownName(i.key()) != i.key() ? 500 : 0) + i.value().size();
+                if (points > best || (points == best && i.key() < main))
+                    best = points, main = i.key();
+            }
+            // of its packages the one that carries its name, or a program, or the shortest name
+            const auto rank = [&](const QString &id) {
+                const auto n = Daemon::packageName(id);
+                return n == main ? 0 : menu.contains(n) ? 1 : 2 + int(n.size());
+            };
+            const auto first = *std::min_element(bySource[main].cbegin(), bySource[main].cend(), [&](const QString &a, const QString &b) { return rank(a) < rank(b); });
+            const auto package = Daemon::packageName(first);
+            const bool kde = bySource.size() > 3 && (bySource.contains("kwin") || bySource.contains("plasma-workspace") || bySource.contains("kf6-kio") || bySource.contains("qt6-qtbase"));
+            const auto program = menu.value(package);
+            u.name = kde ? QStringLiteral("the KDE desktop and its programs") : !program.first.isEmpty() && bySource[main].size() < 12 ? program.first : knownName(main);
+            u.icon = kde ? QString() : program.second;
+            if (!kde && bySource.size() > 1)
+                u.name += bySource.size() == 2 ? " and 1 more" : QString(" and %1 more").arg(bySource.size() - 1);
+            u.version = kde ? QString() : Daemon::packageVersion(first).section(':', -1).section('-', 0, 0);
+            u.summary = m_found[first].summary;
+            if (isOwn(main)) {
+                const auto number = release.section('-', -1).section('.', 0, 0);
+                const bool newBuild = number.toInt() > KOSRelease().extraValue("LIN09_BUILD").toInt();
+                if (u.kind != Update::Security)
+                    u.kind = newBuild ? Update::Feature : Update::Fix;
+                main = "lin09-release", u.name = "Lin09", u.icon = "lin09-logo-icon";
+                u.version = newBuild ? release.section('-', 0, 0) + ", build " + number : QString();
+                u.summary = "Lin09's own programs, desktop and settings";
+                // the text for the whole build comes first, then what is new in each part
+                u.text = texts.take(main);
+                for (auto i = texts.cbegin(); i != texts.cend(); ++i)
+                    if (!i.value().isEmpty())
+                        u.text += (u.text.isEmpty() ? "**" : "\n\n**") + knownName(i.key()) + "**\n\n" + i.value();
+            }
+            u.key = "package:" + (kde ? QStringLiteral("kde") : main);
+            m_packages << u;
+        }
+        partDone();
+    });
+}
+
+void Updater::findApps()
+{
+    if (findProgram("flatpak").isEmpty())
+        return partDone();
+    runLater(this, "flatpak", {"remote-ls", "--updates", "--columns=ref,name,application,version,branch,download-size,description"}, [this, round = m_round](int code, const QString &out) {
+        if (round != m_round)
+            return; // the answer to an earlier search, which had failed
+        Update shared;
+        shared.kind = Update::App, shared.name = "Parts that apps share", shared.key = "app:shared";
+        shared.summary = "Libraries that several apps from Flathub use.";
+        const auto bytes = [](const QString &s) {
+            static const QRegularExpression e("([\\d.,]+)\\s*(\\w*)");
+            const auto m = e.match(s);
+            const QString unit = m.captured(2).toUpper();
+            return qint64(m.captured(1).replace(',', '.').toDouble() * (unit.startsWith('G') ? 1e9 : unit.startsWith('M') ? 1e6 : unit.startsWith('K') ? 1e3 : 1));
+        };
+        for (const auto &l : code == 0 ? out.split('\n', Qt::SkipEmptyParts) : QStringList()) {
+            const auto p = l.split('\t');
+            if (p.size() < 6)
+                continue;
+            const auto ref = p[0];
+            if (!ref.startsWith("app/")) {
+                shared.ids << ref, shared.packages << p[1] + " " + p[4], shared.size += bytes(p[5]);
+                continue;
+            }
+            Update u;
+            u.kind = Update::App, u.key = "app:" + p[2], u.name = p[1].isEmpty() ? p[2] : p[1], u.version = p[3], u.icon = p[2], u.ids = {ref}, u.packages = {ref}, u.size = bytes(p[5]), u.summary = p.value(6);
+            u.links = {"https://flathub.org/apps/" + p[2]};
+            m_apps << u;
+        }
+        if (!shared.ids.isEmpty())
+            m_apps << shared;
+        partDone();
+    });
+}
+
+void Updater::findFirmware(bool lookOnline)
+{
+    if (findProgram("fwupdmgr").isEmpty())
+        return partDone();
+    const auto ask = [this, round = m_round] {
+        if (round != m_round)
+            return;
+        runLater(this, "fwupdmgr", {"get-updates", "--json", "--no-unreported-check"}, [this, round](int, const QString &out) {
+            if (round != m_round)
+                return;
+            const auto l = QJsonDocument::fromJson(out.mid(qMax(0, out.indexOf('{'))).toUtf8()).object()["Devices"].toArray();
+            for (const auto &x : l) {
+                const auto d = x.toObject(), r = d["Releases"].toArray().first().toObject();
+                if (r.isEmpty())
+                    continue;
+                Update u;
+                static const QRegularExpression tags("<[^>]*>");
+                u.kind = Update::Firmware, u.key = "firmware:" + d["DeviceId"].toString(), u.name = d["Name"].toString(), u.version = r["Version"].toString(), u.ids = {d["DeviceId"].toString()};
+                u.summary = r["Summary"].toString(), u.text = r["Description"].toString().replace("</p>", "\n").replace("</li>", "\n").remove(tags).trimmed(), u.size = r["Size"].toInteger();
+                u.packages = {d["Name"].toString() + ": " + d["Version"].toString() + " to " + u.version};
+                u.links = {r["DetailsUrl"].toString(r["Homepage"].toString())};
+                u.links.removeAll(QString());
+                m_firmware << u;
+            }
+            partDone();
+        });
+    };
+    if (lookOnline)
+        runLater(this, "fwupdmgr", {"refresh"}, [ask](int, const QString &) { ask(); });
+    else
+        ask();
+}
+
+void Updater::partDone()
+{
+    if (--m_open > 0 || m_state != Checking)
+        return;
+    const auto hidden = stateGroup().readEntry("Hidden", QStringList());
+    updates = m_packages + m_apps + m_firmware;
+    for (auto &u : updates)
+        u.hidden = hidden.contains(u.key), u.chosen = u.important();
+    std::stable_sort(updates.begin(), updates.end(), [](const Update &a, const Update &b) { return a.kind != b.kind ? a.kind < b.kind : a.name.localeAwareCompare(b.name) < 0; });
+    remember();
+    if (Daemon::global()->offline()->updateTriggered() && prepared())
+        set(Restart);
+    else
+        set(count(true) + count(false) ? Available : UpToDate);
+}
+void Updater::remember()
+{
+    auto g = stateGroup();
+    g.writeEntry("Important", count(true), KConfig::Notify);
+    g.writeEntry("Optional", count(false), KConfig::Notify);
+    g.config()->syncNow();
+}
+void Updater::hide(const QString &key, bool on)
+{
+    auto g = stateGroup();
+    auto l = g.readEntry("Hidden", QStringList());
+    l.removeAll(key);
+    if (on)
+        l << key;
+    g.writeEntry("Hidden", l);
+    g.config()->syncNow();
+    for (auto &u : updates)
+        if (u.key == key)
+            u.hidden = on;
+    remember();
+    if (m_state == Available || m_state == UpToDate)
+        set(count(true) + count(false) ? Available : UpToDate);
+}
+
+// ---------------------------------------------------------------- the installation
+
+bool Updater::prepared() const
+{
+    bool any = false;
+    for (const auto &u : updates)
+        if (!u.hidden && u.chosen && u.kind < Update::App) {
+            any = true;
+            for (const auto &id : u.ids)
+                if (!m_ready.contains(id))
+                    return false;
+        }
+    return any;
+}
+void Updater::install() { work(true); }
+void Updater::prepare() { work(false); }
+
+void Updater::work(bool plan)
+{
+    if (m_state == Checking || m_state == Working)
+        return;
+    QStringList ids;
+    total = 0, number = 0;
+    for (const auto &u : std::as_const(updates))
+        if (!u.hidden && u.chosen && (plan || u.kind < Update::App)) {
+            ++number, total += u.size;
+            if (u.kind < Update::App)
+                ids << u.ids;
+        }
+    if (!number)
+        return;
+    m_cancelled = m_needRestart = false;
+    error.clear(), errorText.clear(), m_code = 0;
+    percent = 0;
+    canCancel = true;
+    phase = "Preparing to install...";
+    set(Working);
+    if (ids.isEmpty())
+        return appsNow();
+    startPackageKit(this, [this, ids, plan](const QString &wrong) {
+        if (!wrong.isEmpty())
+            return fail("Updates were not installed", wrong, false);
+        if (m_cancelled) {
+            m_state = Unknown;
+            return check(false);
+        }
+        prepared() ? planNow(plan) : packagesNow(ids, plan);
+    });
+}
+
+void Updater::packagesNow(const QStringList &ids, bool plan)
+{
+    phase = "Downloading updates...";
+    auto *t = Daemon::updatePackages(ids, Transaction::TransactionFlagOnlyTrusted | Transaction::TransactionFlagOnlyDownload);
+    m_running = t;
+    struct Key {
+        Transaction::SigType type;
+        QString id, package, source, owner, print;
+    };
+    auto keys = std::make_shared<QList<Key>>();
+    connect(t, &Transaction::percentageChanged, this, [this, t] {
+        percent = t->percentage() > 100 ? -1 : int(t->percentage());
+        Q_EMIT progress();
+    });
+    connect(t, &Transaction::allowCancelChanged, this, [this, t] {
+        canCancel = t->allowCancel();
+        Q_EMIT progress();
+    });
+    connect(t, &Transaction::errorCode, this, [this](Transaction::Error e, const QString &d) { m_code = e, errorText = d; });
+    connect(t, &Transaction::repoSignatureRequired, this, [keys](const QString &package, const QString &source, const QString &, const QString &owner, const QString &id, const QString &print, const QString &, Transaction::SigType type) { *keys << Key{type, id, package, source, owner, print}; });
+    connect(t, &Transaction::eulaRequired, this, [this](const QString &id) { m_eula << id; });
+    connect(t, &Transaction::finished, this, [this, ids, plan, keys](Transaction::Exit e) {
+        if (m_cancelled || e == Transaction::ExitCancelled) {
+            m_state = Unknown;
+            return check(false);
+        }
+        if (!m_eula.isEmpty()) { // the words are shown by the package's own program later
+            auto *a = Daemon::acceptEula(m_eula.takeFirst());
+            connect(a, &Transaction::finished, this, [this, ids, plan] { packagesNow(ids, plan); });
+            return;
+        }
+        if (!keys->isEmpty()) {
+            const auto k = keys->first();
+            Q_EMIT newKey(k.source, k.owner, k.print, [this, k, ids, plan](bool yes) {
+                if (!yes)
+                    return fail("Updates were not installed", "The key of " + k.source + " was not accepted.", false);
+                auto *s = Daemon::installSignature(k.type, k.id, k.package);
+                connect(s, &Transaction::finished, this, [this, ids, plan](Transaction::Exit x) { x == Transaction::ExitSuccess ? packagesNow(ids, plan) : fail("Updates were not installed", "The key could not be saved.", false); });
+            });
+            return;
+        }
+        if (e != Transaction::ExitSuccess)
+            return fail("Updates were not installed", errorText, false);
+        m_ready = ids;
+        planNow(plan);
+    });
+}
+
+/// The downloaded packages get installed while the computer restarts.
+void Updater::planNow(bool plan)
+{
+    if (!plan) {
+        m_state = Unknown;
+        return set(Available);
+    }
+    phase = "Preparing to install...";
+    canCancel = false;
+    percent = -1;
+    Q_EMIT progress();
+    auto *w = new QDBusPendingCallWatcher(Daemon::global()->offline()->trigger(Offline::ActionReboot), this);
+    connect(w, &QDBusPendingCallWatcher::finished, this, [this, w] {
+        w->deleteLater();
+        if (w->isError())
+            return fail("Updates were not installed", w->error().message(), false);
+        m_needRestart = true;
+        appsNow();
+    });
+}
+
+void Updater::appsNow()
+{
+    QStringList refs;
+    for (const auto &u : std::as_const(updates))
+        if (u.kind == Update::App && u.chosen && !u.hidden)
+            refs << u.ids;
+    if (refs.isEmpty())
+        return firmwareNow();
+    phase = "Installing updates for apps...";
+    percent = refs.size() > 1 ? 0 : -1;
+    canCancel = true;
+    Q_EMIT progress();
+    auto *p = processOf(this);
+    m_process = p;
+    p->setProcessChannelMode(QProcess::MergedChannels);
+    auto out = std::make_shared<QString>();
+    connect(p, &QProcess::readyRead, this, [this, p, out, n = refs.size()] {
+        *out += QString::fromUtf8(p->readAll());
+        if (n > 1) {
+            percent = int(qMin<qsizetype>(99, (out->count("Updating ") + out->count("Installing ")) * 100 / n));
+            Q_EMIT progress();
+        }
+    });
+    connect(p, &QProcess::finished, this, [this, p, out](int code) {
+        p->deleteLater();
+        if (m_cancelled) {
+            m_state = Unknown;
+            return check(false);
+        }
+        if (code)
+            return fail("Some updates were not installed", out->section('\n', -4).trimmed(), false);
+        firmwareNow();
+    });
+    p->start("flatpak", QStringList{"update", "-y", "--noninteractive"} + refs);
+}
+
+void Updater::firmwareNow()
+{
+    for (auto &u : updates)
+        if (u.kind == Update::Firmware && u.chosen && !u.hidden) {
+            phase = "Installing firmware for " + u.name + "... Do not turn off your computer.";
+            percent = -1;
+            canCancel = false;
+            Q_EMIT progress();
+            const auto id = u.ids.first();
+            u.chosen = false; // one after another
+            m_done << u;
+            runLater(this, "fwupdmgr", {"update", id, "--assume-yes", "--no-reboot-check"}, [this](int code, const QString &out) {
+                if (code && !out.contains("reboot", Qt::CaseInsensitive))
+                    return fail("The firmware was not installed", out.section('\n', -4).trimmed(), false);
+                m_needRestart |= out.contains("reboot", Qt::CaseInsensitive);
+                firmwareNow();
+            });
+            return;
+        }
+    finish();
+}
+
+static QString logFile()
+{
+    const auto dir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/lin09";
+    QDir().mkpath(dir);
+    return dir + "/updates.json";
+}
+QJsonArray Updater::log()
+{
+    QFile f(logFile());
+    return f.open(QIODevice::ReadOnly) ? QJsonDocument::fromJson(f.readAll()).array() : QJsonArray();
+}
+static void saveLog(QJsonArray l)
+{
+    while (l.size() > 400)
+        l.removeFirst();
+    QSaveFile f(logFile());
+    if (f.open(QIODevice::WriteOnly)) {
+        f.write(QJsonDocument(l).toJson(QJsonDocument::Compact));
+        f.commit();
+    }
+}
+
+void Updater::finish()
+{
+    // what was planned replaces an earlier plan
+    auto l = log();
+    for (int i = l.size() - 1; i >= 0; --i)
+        if (l[i].toObject()["state"] == "waiting")
+            l.removeAt(i);
+    const auto now = QDateTime::currentDateTime().toString(Qt::ISODate);
+    bool atOnce = false;
+    for (const auto &u : updates + m_done)
+        if ((u.chosen && !u.hidden) || m_done.contains(u)) {
+            const bool waits = u.kind < Update::App;
+            atOnce |= !waits;
+            l << QJsonObject{{"title", u.title()}, {"kind", int(u.kind)}, {"important", u.important()}, {"time", now}, {"state", waits ? "waiting" : "done"}, {"text", u.text}, {"summary", u.summary}, {"packages", QJsonArray::fromStringList(u.packages)}, {"icon", u.icon}};
+        }
+    m_done.clear();
+    saveLog(l);
+    if (atOnce) {
+        auto g = stateGroup();
+        g.writeEntry("Installed", QDateTime::currentDateTime(), KConfig::Notify);
+        g.config()->syncNow();
+    }
+    m_state = Unknown;
+    if (m_needRestart)
+        set(Restart);
+    else
+        check(false);
+}
+
+void Updater::cancel()
+{
+    m_cancelled = true;
+    canCancel = false;
+    phase = "Stopping...";
+    Q_EMIT progress();
+    if (m_running)
+        m_running->cancel();
+    if (m_process)
+        m_process->terminate();
+}
+void Updater::restart() { Bus{"org.kde.Shutdown", "/Shutdown", true}.later(this, "org.kde.Shutdown", "logoutAndReboot", {}, [](const QDBusMessage &) {}); }
+
+void Updater::lastResult(std::function<void(bool, int, const QString &)> then)
+{
+    Bus{"org.freedesktop.PackageKit", "/org/freedesktop/PackageKit"}.later(this, "org.freedesktop.PackageKit.Offline", "GetResults", {}, [then](const QDBusMessage &m) {
+        if (m.type() != QDBusMessage::ReplyMessage || m.arguments().size() < 6)
+            return; // nothing was installed at the last start
+        const bool ok = m.arguments()[0].toBool();
+        const auto ids = m.arguments()[1].toStringList();
+        const auto when = QDateTime::fromSecsSinceEpoch(m.arguments()[3].toLongLong());
+        const auto text = m.arguments()[5].toString();
+        auto g = stateGroup();
+        if (g.readEntry("Result", QDateTime()) == when)
+            return;
+        g.writeEntry("Result", when);
+        if (ok)
+            g.writeEntry("Installed", when, KConfig::Notify);
+        g.config()->syncNow();
+        auto l = log();
+        int n = 0;
+        for (int i = 0; i < l.size(); ++i) {
+            auto o = l[i].toObject();
+            if (o["state"] != "waiting")
+                continue;
+            o["state"] = ok ? "done" : "failed", o["time"] = when.toString(Qt::ISODate), o["error"] = text;
+            l[i] = o;
+            ++n;
+        }
+        saveLog(l);
+        then(ok, n ? n : ids.size(), text);
+    });
+}

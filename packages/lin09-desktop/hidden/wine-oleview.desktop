@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Wine oleview
+Exec=wine oleview
+Icon=wine
+NoDisplay=true

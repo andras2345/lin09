@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Explorer
+Exec=lin09-explorer --background
+Icon=org.lin09.explorer
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2

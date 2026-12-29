@@ -1,0 +1,17 @@
+# The glass itself, used by the window frames, the widgets, the taskbar and the apps
+add_library(lin09glass SHARED glass/glass.cpp glass/glass.h)
+set_target_properties(lin09glass PROPERTIES VERSION 1.0 SOVERSION 1)
+target_include_directories(lin09glass PUBLIC $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/glass> $<INSTALL_INTERFACE:include/lin09>)
+target_link_libraries(lin09glass PUBLIC Qt6::Gui PRIVATE KF6::ConfigCore)
+install(TARGETS lin09glass EXPORT lin09glass ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+install(FILES glass/glass.h style/look.h DESTINATION include/lin09)
+install(EXPORT lin09glass DESTINATION ${KDE_INSTALL_CMAKEPACKAGEDIR}/lin09glass FILE lin09glassConfig.cmake NAMESPACE Lin09::)
+
+add_subdirectory(busy)
+add_subdirectory(decoration)
+add_subdirectory(motion)
+add_subdirectory(style)
+add_subdirectory(qml)
+add_subdirectory(steady)
+add_subdirectory(theme)
+add_subdirectory(tray)

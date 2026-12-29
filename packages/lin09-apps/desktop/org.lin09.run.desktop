@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Run
+Comment=Opens a program, folder, document or Internet address by its name.
+Exec=lin09-explorer --run
+Icon=system-run
+Categories=Qt;KDE;System;X-Lin09-Accessories;
+Keywords=run;command;open;
+StartupNotify=false
+X-KDE-Shortcuts=Meta+R,Alt+F2

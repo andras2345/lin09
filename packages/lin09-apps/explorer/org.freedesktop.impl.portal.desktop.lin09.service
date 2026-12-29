@@ -1,0 +1,3 @@
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.lin09
+Exec=/usr/bin/lin09-explorer --file-windows

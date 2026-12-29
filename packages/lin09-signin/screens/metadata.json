@@ -1,0 +1,10 @@
+{
+    "KPackageStructure": "Plasma/Shell",
+    "KPlugin": {
+        "Description": "The lock screen and the screen of Ctrl+Alt+Del. Everything else comes from Plasma's own package.",
+        "Id": "org.lin09.screens",
+        "License": "GPL-2.0-or-later",
+        "Name": "Lin09 screens"
+    },
+    "X-Plasma-APIVersion": "2"
+}

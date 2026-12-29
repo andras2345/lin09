@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Calculator
+GenericName=Calculator
+Comment=Performs basic arithmetic tasks with an on-screen calculator.
+Exec=lin09-calculator
+Icon=org.lin09.calculator
+Categories=Qt;KDE;Utility;Calculator;X-Lin09-Accessories;
+Keywords=calculate;math;convert;units;programmer;scientific;
+StartupNotify=true

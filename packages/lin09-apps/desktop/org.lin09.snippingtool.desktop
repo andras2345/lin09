@@ -1,0 +1,29 @@
+[Desktop Entry]
+Type=Application
+Name=Snipping Tool
+Comment=Captures portions of the screen, so you can save, annotate or share the image.
+Exec=/usr/bin/lin09-snippingtool
+Icon=org.lin09.snippingtool
+Categories=Qt;KDE;Utility;X-Lin09-Accessories;
+Keywords=screenshot;capture;screen;snip;
+X-KDE-DBUS-Restricted-Interfaces=org.kde.KWin.ScreenShot2
+StartupNotify=false
+Actions=screen;window;rectangle;
+
+[Desktop Action screen]
+Name=Full-screen Snip
+Icon=org.lin09.snippingtool
+Exec=/usr/bin/lin09-snippingtool --screen
+X-KDE-Shortcuts=Print
+
+[Desktop Action window]
+Name=Snip of the Active Window
+Icon=org.lin09.snippingtool
+Exec=/usr/bin/lin09-snippingtool --window
+X-KDE-Shortcuts=Alt+Print
+
+[Desktop Action rectangle]
+Name=Rectangular Snip
+Icon=org.lin09.snippingtool
+Exec=/usr/bin/lin09-snippingtool --rectangle
+X-KDE-Shortcuts=Meta+Shift+S

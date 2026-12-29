@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Lin09 Update
+Comment=Checks for and installs updates
+Exec=lin09-controlpanel update
+Icon=lin09-update
+Categories=Qt;KDE;System;Settings;X-Lin09-Programs;
+Keywords=update;upgrade;patch;security;windows update;
+StartupNotify=true
+X-KDE-StartupNotify=true

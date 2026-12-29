@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Desktop Gadget Gallery
+Comment=Put a clock, the weather and other small programs on the desktop
+Exec=lin09-gadgets %f
+Icon=lin09-gadgets
+Categories=Qt;KDE;Settings;X-Lin09-Programs;
+Keywords=widgets;clock;weather;calendar;gadgets;
+StartupNotify=true
+MimeType=application/x-plasma;

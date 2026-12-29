@@ -1,0 +1,9 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# "kcmshell6 kcm_NAME" shows one settings page in a window of its own: in Lin09 the page in the Control Panel.
+# Everything else, such as "kcmshell6 --list", is left to KDE's command. lin09-settings.sh lets a session find this
+# command before KDE's.
+case $1 in
+'' | -*) exec /usr/bin/kcmshell6 "$@" ;;
+esac
+exec lin09-controlpanel "$@"

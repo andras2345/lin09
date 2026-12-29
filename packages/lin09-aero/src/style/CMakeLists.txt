@@ -1,0 +1,5 @@
+add_library(lin09style MODULE plugin.cpp style.cpp style.h fader.cpp fader.h shadow.cpp shadow.h)
+set_target_properties(lin09style PROPERTIES OUTPUT_NAME lin09)
+target_link_libraries(lin09style PRIVATE Qt6::Widgets KF6::WindowSystem lin09glass)
+install(TARGETS lin09style DESTINATION ${KDE_INSTALL_QTPLUGINDIR}/styles)
+install(FILES lin09.themerc DESTINATION ${KDE_INSTALL_DATADIR}/kstyle/themes)

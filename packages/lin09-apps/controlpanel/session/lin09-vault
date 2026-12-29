@@ -1,0 +1,51 @@
+#!/usr/bin/python3
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Makes the vault of a user (KDE's wallet, where programs keep passwords) without a question.
+
+Whoever types a password at the sign-in gets the vault from pam_kwallet. Without a password there, the first
+program that wants to save something would ask the user to choose one. These users get a vault that needs none.
+
+  lin09-vault          for the start of a session: does nothing if there is a vault, or if the sign-in makes it
+  lin09-vault --new    a new vault with the password that comes from the standard input
+"""
+import hashlib
+import os
+import socket
+import sys
+
+FOLDER = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "kwalletd")
+NAME = "kdewallet"
+SIZE, ROUNDS = 56, 50000  # of the key and the salt, as in KWallet and pam_kwallet
+
+
+def main():
+    new = sys.argv[1:] == ["--new"]
+    if os.path.exists(f"{FOLDER}/{NAME}.kwl"):
+        sys.exit("There is a vault already." if new else 0)
+    if not new and os.environ.get("PAM_KWALLET5_LOGIN"):
+        return
+    password = sys.stdin.buffer.read() if new else b""
+    os.makedirs(FOLDER, mode=0o700, exist_ok=True)
+    salt = os.urandom(SIZE)
+    with open(os.open(f"{FOLDER}/{NAME}.salt", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:
+        f.write(salt)
+
+    # ksecretd takes the key from a pipe, as from pam_kwallet, and makes the vault with it. Then it waits
+    # for somebody who tells it the environment. It has the right one already, so nothing is said there.
+    ours, key = os.pipe()
+    os.write(key, hashlib.pbkdf2_hmac("sha512", password, salt, ROUNDS, SIZE))
+    os.close(key)
+    path = os.path.join(os.environ["XDG_RUNTIME_DIR"], f"lin09-vault-{os.getpid()}")
+    door = socket.socket(socket.AF_UNIX)
+    door.bind(path)
+    door.listen(1)
+    with socket.socket(socket.AF_UNIX) as visitor:
+        visitor.connect(path)
+    os.unlink(path)
+    for end in (ours, door.fileno()):
+        os.set_inheritable(end, True)
+    os.execve("/usr/bin/ksecretd", ["ksecretd", "--pam-login", str(ours), str(door.fileno())],
+              os.environ | {"PAM_KWALLET5_LOGIN": "lin09-vault"})
+
+
+main()

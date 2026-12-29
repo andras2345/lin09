@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=FreeCell
+GenericName=Card Game
+Comment=Build the four suits from the ace to the king, with four free cells.
+Exec=lin09-solitaire --game freecell
+Icon=org.lin09.freecell
+Categories=Qt;KDE;Game;CardGame;
+Keywords=cards;patience;solitaire;game;
+StartupNotify=true

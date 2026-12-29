@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[Unit]
+Description=Accounts without a password, for the sign-in screen
+After=systemd-sysusers.service systemd-tmpfiles-setup.service
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/lin09-signin-accounts
+
+[Install]
+WantedBy=graphical.target

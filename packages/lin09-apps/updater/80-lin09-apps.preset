@@ -1,0 +1,2 @@
+# Looks for updates from time to time while somebody is signed in
+enable lin09-update.timer

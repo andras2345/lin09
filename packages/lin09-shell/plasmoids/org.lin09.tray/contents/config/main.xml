@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-2.0-or-later -->
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <!-- the names that KDE's engine for the signs of programs asks for -->
+    <entry name="extraItems" type="StringList"/>
+    <!-- KDE's own signs. The engine switches on each one that it finds and that is not in this list. -->
+    <entry name="knownItems" type="StringList">
+      <default>org.kde.kdeconnect,org.kde.kscreen,org.kde.plasma.addons.katesessions,org.kde.plasma.battery,org.kde.plasma.bluetooth,org.kde.plasma.brightness,org.kde.plasma.cameraindicator,org.kde.plasma.clipboard,org.kde.plasma.devicenotifier,org.kde.plasma.diskquota,org.kde.plasma.dwellclicker,org.kde.plasma.keyboardindicator,org.kde.plasma.keyboardlayout,org.kde.plasma.manage-inputmethod,org.kde.plasma.mediacontroller,org.kde.plasma.networkmanagement,org.kde.plasma.notifications,org.kde.plasma.printmanager,org.kde.plasma.trash,org.kde.plasma.vault,org.kde.plasma.volume,org.kde.plasma.weather</default>
+    </entry>
+    <entry name="disabledStatusNotifiers" type="StringList">
+      <label>Programs whose sign never shows</label>
+    </entry>
+    <!-- A sign in neither list is behind the arrow and comes out for as long as it wants something. -->
+    <entry name="shownItems" type="StringList">
+      <label>Signs that are always beside the clock</label>
+      <default>lin09.actioncenter,lin09.power,lin09.network,lin09.volume,lin09.language</default>
+    </entry>
+    <entry name="hiddenItems" type="StringList">
+      <label>Signs that are never beside the clock</label>
+    </entry>
+    <entry name="showAllItems" type="Bool">
+      <label>No arrow: all signs are beside the clock</label>
+      <default>false</default>
+    </entry>
+    <entry name="reverseIconOrder" type="Bool"><default>false</default></entry>
+    <entry name="scaleIconsToFit" type="Bool"><default>false</default></entry>
+    <entry name="iconSpacing" type="Int"><default>2</default></entry>
+    <entry name="pin" type="Bool"><default>false</default></entry>
+    <!-- Lin09's own -->
+    <entry name="off" type="StringList">
+      <label>System signs that are switched off</label>
+    </entry>
+    <entry name="seen" type="StringList">
+      <label>Programs that have shown a sign before, as id=name=icon, for the list in the Control Panel</label>
+    </entry>
+  </group>
+</kcfg>

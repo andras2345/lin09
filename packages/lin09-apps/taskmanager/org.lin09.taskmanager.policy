@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Lin09</vendor>
+  <action id="org.lin09.taskmanager.signal">
+    <description>End or stop programs of other users</description>
+    <message>Do you want to allow the Task Manager to end or stop a program of another user?</message>
+    <icon_name>org.lin09.taskmanager</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/kill</annotate>
+  </action>
+  <action id="org.lin09.taskmanager.priority">
+    <description>Change the priority of programs</description>
+    <message>Do you want to allow the Task Manager to change the priority of this program?</message>
+    <icon_name>org.lin09.taskmanager</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/renice</annotate>
+  </action>
+  <action id="org.lin09.taskmanager.affinity">
+    <description>Choose the processors for programs</description>
+    <message>Do you want to allow the Task Manager to choose the processors for this program?</message>
+    <icon_name>org.lin09.taskmanager</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/bin/taskset</annotate>
+  </action>
+</policyconfig>

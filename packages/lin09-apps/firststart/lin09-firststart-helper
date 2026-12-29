@@ -1,0 +1,228 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""The part of the first start that works as root: makes the first account and saves the first settings.
+
+Without an option it reads the answers of the window as one JSON object, and prints one JSON object: {"event": "done"}
+or {"event": "problem", "text": "..."}. It works only until the first start is finished.
+"""
+
+import argparse
+import contextlib
+import datetime
+import getpass
+import grp
+import json
+import os
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+import syslog
+import time
+import zoneinfo
+
+DONE = "/etc/lin09/firststart-done"
+USER = "lin09-firststart"
+SESSION = "/usr/share/lin09/sessions/lin09-firststart.desktop"
+SHOWN_SESSION = "/usr/local/share/wayland-sessions/lin09-firststart.desktop"
+SIGN_IN = "/etc/plasmalogin.conf.d/00-lin09-firststart.conf"
+HINTS = "/var/lib/lin09/password-hints"
+FIRST = "/run/lin09-signin/first"
+ENVIRONMENT = {"PATH": "/usr/sbin:/usr/bin", "LC_ALL": "C.UTF-8", "HOME": "/root"}
+
+
+class Problem(Exception):
+    """The text is meant for the person in front of the computer."""
+
+
+def run(*command, text=None, important=True):
+    """Runs a tool. The text can be a password, so only the command goes to the log."""
+    done = subprocess.run(command, input=text, stdin=subprocess.DEVNULL if text is None else None, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", env=ENVIRONMENT, check=False)
+    if done.returncode != 0:
+        syslog.syslog(syslog.LOG_ERR, f"{command[0]} ended with {done.returncode}: {done.stdout.strip()[-1000:]}")
+        if important:
+            raise Problem(f"The program {command[0]} answered: {done.stdout.strip()[-300:]}")
+    return done.stdout
+
+
+def people():
+    """The accounts of people, not of the system."""
+    return [user for user in pwd.getpwall() if 1000 <= user.pw_uid < 60000 and not user.pw_shell.endswith(("nologin", "false"))]
+
+
+def write(path, text, mode=0o644):
+    os.makedirs(os.path.dirname(path), mode=0o755, exist_ok=True)
+    with open(path, "w", encoding="utf-8", opener=lambda name, flags: os.open(name, flags, mode)) as file:
+        file.write(text)
+
+
+def remove(path):
+    with contextlib.suppress(FileNotFoundError):
+        os.unlink(path)
+
+
+# At the start of the computer
+
+def prepare():
+    """Makes the display manager open the first start instead of the sign-in screen."""
+    if people():
+        # an older Lin09, whose first start had another form
+        finish()
+        return
+    home = pwd.getpwnam(USER)
+    os.makedirs(home.pw_dir, mode=0o700, exist_ok=True)
+    os.chown(home.pw_dir, home.pw_uid, home.pw_gid)
+    os.makedirs(os.path.dirname(SHOWN_SESSION), mode=0o755, exist_ok=True)
+    shutil.copyfile(SESSION, SHOWN_SESSION)
+    write(SIGN_IN, f"[Autologin]\nUser={USER}\nSession=lin09-firststart\nRelogin=true\n")
+
+
+def finish():
+    """From now on, the sign-in screen appears."""
+    remove(SIGN_IN)
+    remove(SHOWN_SESSION)
+    write(DONE, "The first start of Lin09 is finished. Without this file and without accounts, it begins again.\n")
+    os.sync()
+
+
+# After the pages
+
+def check(answers):
+    login, name = answers["login"], " ".join(answers["name"].split())
+    if not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", login):
+        raise Problem("The user name can't be used. Choose another one.")
+    if not name or re.search(r"[:,=\x00-\x1f\x7f]", name):
+        raise Problem("The user name has a character that can't be used.")
+    if not re.fullmatch(r"[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?", answers["computer"]):
+        raise Problem("The computer name can't be used. Choose another one.")
+    if re.search(r"[\x00-\x1f\x7f]", answers["password"]):
+        raise Problem("The password has a character that can't be typed on the sign-in screen.")
+    if not os.path.isfile(os.path.join("/usr/share/zoneinfo", answers["zone"])) or ".." in answers["zone"]:
+        raise Problem("The time zone is not known.")
+    return login, name
+
+
+def make_account(login, name, password, hint):
+    known = {user.pw_name for user in people()}
+    if login not in known:
+        with contextlib.suppress(KeyError):
+            pwd.getpwnam(login)
+            raise Problem(f"The name {login} belongs to the system. Choose another user name.")
+        with contextlib.suppress(KeyError):
+            grp.getgrnam(login)
+            raise Problem(f"The name {login} belongs to the system. Choose another user name.")
+        # members of the group wheel may change the system, after they have typed their password
+        run("useradd", "--create-home", "--user-group", "--groups", "wheel", "--comment", name, login)
+    if password:
+        run("chpasswd", text=f"{login}:{password}\n")
+    else:
+        run("passwd", "--delete", login)
+    if hint and password:
+        write(f"{HINTS}/{login}", hint[:200] + "\n")
+    else:
+        remove(f"{HINTS}/{login}")
+
+
+def save_updates(login, mode):
+    """The settings of Lin09 Update, see updater/updater.cpp."""
+    home = pwd.getpwnam(login).pw_dir
+    automatic = str(mode != "ask").lower()
+    for file, group, key, value in (("PlasmaDiscoverUpdates", "Global", "UseUnattendedUpdates", automatic),
+                                    ("lin09-updaterc", "Settings", "Recommended", str(mode != "important").lower())):
+        run("runuser", "-u", login, "--", "env", f"HOME={home}", "QT_QPA_PLATFORM=offscreen", "kwriteconfig6", "--file", f"{home}/.config/{file}",
+            "--group", group, "--key", key, "--type", "bool", value, important=False)
+
+
+def save_clock(zone, daylight, seconds):
+    if not daylight:
+        # the time of the winter for the whole year; the signs of these names are the other way round
+        year, place = time.gmtime().tm_year, zoneinfo.ZoneInfo(zone)
+        winter = min(datetime.datetime(year, month, 1, tzinfo=place).utcoffset() for month in (1, 7))
+        hours = round(winter.total_seconds() / 3600)
+        zone = "Etc/GMT" + (f"{-hours:+d}" if hours else "")
+    run("timedatectl", "set-timezone", zone, important=False)
+    if abs(seconds) >= 1:
+        run("date", "--set", f"@{int(time.time()) + int(seconds)}", important=False)
+        run("hwclock", "--systohc", important=False)
+
+
+def save_location(location):
+    """The network that is connected now gets the rules of its place. Other networks stay public until somebody changes that."""
+    if location not in ("home", "work", "public"):
+        return
+    for line in run("nmcli", "--terse", "--fields", "UUID,TYPE", "connection", "show", "--active", important=False).splitlines():
+        uuid, _, kind = line.partition(":")
+        if kind in ("802-3-ethernet", "802-11-wireless", "gsm"):
+            run("nmcli", "connection", "modify", "uuid", uuid, "connection.zone", location, important=False)
+
+
+def sign_in_once(login, password):
+    """The sign-in screen finds the new account here and opens its desktop, so that nobody types the password twice.
+    The file is only in memory, only the sign-in screen can read it, and it deletes the file at once."""
+    try:
+        screen = pwd.getpwnam("plasmalogin")
+    except KeyError:
+        return
+    folder = os.path.dirname(FIRST)
+    os.makedirs(folder, mode=0o700, exist_ok=True)
+    write(FIRST, json.dumps({"login": login, "password": password}), mode=0o600)
+    for path in (folder, FIRST):
+        os.chown(path, screen.pw_uid, screen.pw_gid)
+    run("systemd-run", "--quiet", "--on-active=120", "/usr/bin/rm", "--force", FIRST, important=False)
+
+
+def save(answers):
+    login, name = check(answers)
+    run("hostnamectl", "set-hostname", answers["computer"], important=False)
+    save_clock(answers["zone"], answers["daylight"], answers["clock"])
+    save_location(answers["location"])
+    make_account(login, name, answers["password"], answers["hint"])
+    save_updates(login, answers["updates"])
+    finish()
+    sign_in_once(login, answers["password"])
+
+
+def ask():
+    """The same as plain text, for the case that the window doesn't open."""
+    print("\nThe window of the first start could not be opened. Make your account here.\n")
+    while True:
+        name = input("User name (for example, John): ").strip()
+        login = re.sub(r"^[^a-z]+", "", re.sub(r"[^a-z0-9_-]", "", name.lower()))[:30]
+        password = getpass.getpass("Password (nothing appears while you type): ")
+        if password != getpass.getpass("The same password again: "):
+            print("The passwords do not match.\n")
+            continue
+        try:
+            save({"name": name, "login": login, "computer": "PC", "password": password, "hint": "", "updates": "automatic",
+                  "zone": os.path.relpath(os.path.realpath("/etc/localtime"), "/usr/share/zoneinfo"), "daylight": True, "clock": 0, "location": ""})
+            return
+        except Problem as problem:
+            print(f"{problem}\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Makes the first account of Lin09.")
+    parser.add_argument("--prepare", action="store_true", help="open the first start instead of the sign-in screen")
+    parser.add_argument("--ask", action="store_true", help="ask for the account in this terminal")
+    options = parser.parse_args()
+    syslog.openlog("lin09-firststart")
+    if options.prepare:
+        prepare()
+        return
+    if os.path.exists(DONE):
+        print(json.dumps({"event": "problem", "text": "The first start is finished already. Restart the computer."}))
+        return
+    if options.ask:
+        ask()
+        return
+    try:
+        save(json.loads(sys.stdin.read()))
+        print(json.dumps({"event": "done"}))
+    except Problem as problem:
+        print(json.dumps({"event": "problem", "text": str(problem)}))
+
+
+if __name__ == "__main__":
+    main()

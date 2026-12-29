@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Lin09</vendor>
+  <action id="org.lin09.resourcemonitor">
+    <description>See what the programs of all users do</description>
+    <message>Do you want to allow the Resource Monitor to see which files and addresses the programs of all users use?</message>
+    <icon_name>org.lin09.resourcemonitor</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/lin09-resource-probe</annotate>
+  </action>
+</policyconfig>

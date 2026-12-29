@@ -1,0 +1,10 @@
+[Theme]
+Name=Dawn
+Group=Aero
+Wallpaper=/usr/share/wallpapers/Lin09-Dawn
+Color=#f2a24a
+Intensity=46
+Transparency=true
+ColorScheme=Lin09
+Sounds=lin09
+Pointers=lin09-aero

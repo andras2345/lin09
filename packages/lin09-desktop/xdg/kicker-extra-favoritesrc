@@ -1,0 +1,6 @@
+# The pinned programs of the Start menu are in its own settings, org.lin09.startmenu/contents/config/main.xml.
+# Without these lines Fedora's list would take their place.
+[General]
+Prepend=
+Append=
+IgnoreDefaults=false

@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Lin09"
+            }
+        ],
+        "Category": "Graphics",
+        "Description": "Watch the pictures of a folder one after the other.",
+        "EnabledByDefault": true,
+        "Icon": "lin09-gadget-slideshow",
+        "Id": "org.lin09.gadget.slideshow",
+        "License": "GPL-2.0+",
+        "Name": "Slide Show",
+        "Version": "1.0"
+    },
+    "X-Lin09-Sizes": "146x112;262x200",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Wine uninstaller
+Exec=wine uninstaller
+Icon=wine
+NoDisplay=true

@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Lin09 from the stick
+Exec=/usr/libexec/lin09-live-session
+DesktopNames=KDE

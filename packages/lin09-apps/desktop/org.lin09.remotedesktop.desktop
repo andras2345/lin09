@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Remote Desktop Connection
+GenericName=Remote Desktop
+Comment=Connects to another computer and uses its desktop here.
+Exec=lin09-remotedesktop %u
+Icon=org.lin09.remotedesktop
+Categories=Qt;KDE;Network;RemoteAccess;X-Lin09-Accessories;
+Keywords=rdp;remote;desktop;windows;connect;terminal server;
+MimeType=application/x-rdp;application/x-krdc;x-scheme-handler/rdp;
+StartupNotify=true

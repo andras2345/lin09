@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=On-Screen Keyboard
+Comment=Type with the mouse or with your finger
+Exec=sh -c "busctl --user set-property org.kde.KWin /VirtualKeyboard org.kde.kwin.VirtualKeyboard enabled b true && busctl --user call org.kde.KWin /VirtualKeyboard org.kde.kwin.VirtualKeyboard forceActivate"
+Icon=lin09-screenkeyboard
+Categories=Utility;Accessibility;X-Lin09-EaseOfAccess;
+Keywords=virtual keyboard;touch;type;
+StartupNotify=false

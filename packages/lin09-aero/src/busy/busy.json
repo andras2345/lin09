@@ -1,0 +1,11 @@
+{
+    "KPlugin": {
+        "Authors": [{"Name": "Lin09"}],
+        "Category": "Appearance",
+        "Description": "A ring turns beside the pointer while a program starts",
+        "EnabledByDefault": true,
+        "Icon": "preferences-desktop-cursors",
+        "License": "GPL",
+        "Name": "Busy Pointer"
+    }
+}

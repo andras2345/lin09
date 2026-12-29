@@ -1,0 +1,9 @@
+[Misc]
+Name=Lin09
+Comment=Buttons, menus and lists in the style of Aero
+
+[Desktop Entry]
+Hidden=false
+
+[KDE]
+WidgetStyle=Lin09

@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Lin09"
+            }
+        ],
+        "Category": "Online Services",
+        "Description": "Follow the newest headlines of your favourite news pages.",
+        "EnabledByDefault": true,
+        "Icon": "lin09-gadget-feeds",
+        "Id": "org.lin09.gadget.feeds",
+        "License": "GPL-2.0+",
+        "Name": "Feed Headlines",
+        "Version": "1.0"
+    },
+    "X-Lin09-Sizes": "146x176;264x176",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

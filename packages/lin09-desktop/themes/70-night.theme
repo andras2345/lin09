@@ -1,0 +1,10 @@
+[Theme]
+Name=Night
+Group=Aero
+Wallpaper=/usr/share/wallpapers/Lin09-Night
+Color=#0f2f66
+Intensity=72
+Transparency=true
+ColorScheme=Lin09Dark
+Sounds=lin09
+Pointers=lin09-aero

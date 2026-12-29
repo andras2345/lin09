@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!-- SPDX-License-Identifier: GPL-2.0-or-later
+     This file is only on the stick, not on an installed Lin09. There, the person in front of the computer
+     may change its drives without a password, because the live system has none. -->
+<policyconfig>
+  <vendor>Lin09</vendor>
+  <action id="org.lin09.setup.engine">
+    <description>Install Lin09</description>
+    <message>Lin09's setup needs to change the drives of this computer</message>
+    <icon_name>lin09-setup</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/lin09-setup-engine</annotate>
+  </action>
+</policyconfig>

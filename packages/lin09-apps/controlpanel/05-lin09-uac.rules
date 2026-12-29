@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// User Account Control: the level that was chosen in the Control Panel decides when an administrator who sits in front
+// of the computer needs the password. All other users get the usual answers of polkit.
+polkit.addRule(function (action, subject) {
+    var never = 0, always = 3, level = polkit.lin09Level;
+    if (level === undefined)
+        level = 2;
+    if (!subject.local || !subject.active || !subject.isInGroup("wheel"))
+        return polkit.Result.NOT_HANDLED;
+    var id = action.id;
+    if (id == "org.lin09.firststart" || id == "org.lin09.setup") // have rules of their own
+        return polkit.Result.NOT_HANDLED;
+    if (level == never)
+        return polkit.Result.YES;
+
+    function among(list) {
+        return list.some(function (name) { return name.slice(-1) == "." ? id.indexOf(name) === 0 : id == name; });
+    }
+    // Settings that give a program no power over the computer
+    var settings = among([
+        "org.freedesktop.NetworkManager.settings.modify.hostname",
+        "org.freedesktop.NetworkManager.settings.modify.system",
+        "org.freedesktop.color-manager.",
+        "org.freedesktop.hostname1.set-hostname",
+        "org.freedesktop.hostname1.set-machine-info",
+        "org.freedesktop.hostname1.set-static-hostname",
+        "org.freedesktop.locale1.",
+        "org.freedesktop.timedate1.",
+        "org.freedesktop.udisks2.filesystem-mount-system", // opens a drive that is built in
+        "org.kde.fontinst.manage",
+        "org.kde.powerdevil.",
+        "org.opensuse.cupspkhelper.mechanism."
+    ]);
+    // Programs come or go
+    var programs = among([
+        "org.freedesktop.packagekit.package-install",
+        "org.freedesktop.packagekit.package-remove"
+    ]);
+    if (level == always) {
+        // every time, and not only once in five minutes
+        var kept = among([
+            "org.fedoraproject.FirewallD1.",
+            "org.freedesktop.accounts.set-login-option",
+            "org.freedesktop.accounts.user-administration",
+            "org.freedesktop.systemd1.manage-unit-files",
+            "org.freedesktop.systemd1.manage-units",
+            "org.freedesktop.systemd1.reload-daemon",
+            "org.freedesktop.udisks2.modify-device-system",
+            "org.lin09.accounts.manage",
+            "org.lin09.cleanup",
+            "org.lin09.events",
+            "org.lin09.programs",
+            "org.lin09.resourcemonitor",
+            "org.lin09.services",
+            "org.lin09.taskmanager"
+        ]);
+        return settings || programs || kept ? polkit.Result.AUTH_ADMIN : polkit.Result.NOT_HANDLED;
+    }
+    return settings ? polkit.Result.YES : programs ? polkit.Result.AUTH_ADMIN_KEEP : polkit.Result.NOT_HANDLED;
+});

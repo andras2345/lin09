@@ -1,0 +1,26 @@
+[Desktop Entry]
+Type=Application
+Name=Magnifier
+GenericName=Screen Magnifier
+Comment=Makes a part of the screen or all of it larger.
+Exec=/usr/bin/lin09-magnifier
+Icon=org.lin09.magnifier
+Categories=Qt;KDE;Utility;Accessibility;X-Lin09-EaseOfAccess;
+Keywords=zoom;bigger;larger;accessibility;lens;
+StartupNotify=true
+Actions=In;Out;Exit;
+
+[Desktop Action In]
+Name=Zoom in
+Exec=/usr/bin/lin09-magnifier --in
+X-KDE-Shortcuts=Meta+=,Meta++
+
+[Desktop Action Out]
+Name=Zoom out
+Exec=/usr/bin/lin09-magnifier --out
+X-KDE-Shortcuts=Meta+-
+
+[Desktop Action Exit]
+Name=Exit Magnifier
+Exec=/usr/bin/lin09-magnifier --exit
+X-KDE-Shortcuts=Meta+Esc

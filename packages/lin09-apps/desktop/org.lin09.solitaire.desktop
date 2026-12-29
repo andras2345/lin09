@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Solitaire
+GenericName=Card Game
+Comment=Build the four suits from the ace to the king.
+Exec=lin09-solitaire
+Icon=org.lin09.solitaire
+Categories=Qt;KDE;Game;CardGame;
+Keywords=cards;klondike;patience;game;
+StartupNotify=true

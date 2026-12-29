@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Wine wineboot
+Exec=wine wineboot
+Icon=wine
+NoDisplay=true

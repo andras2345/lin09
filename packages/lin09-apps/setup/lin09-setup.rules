@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The user of the stick has no password, so a question for one before Fedora's installer makes no sense.
+polkit.addRule(function (action, subject) {
+    if (action.id == "org.fedoraproject.pkexec.liveinst" && subject.user == "liveuser" && subject.local && subject.active)
+        return polkit.Result.YES;
+    return polkit.Result.NOT_HANDLED;
+});

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Spider Solitaire
+GenericName=Card Game
+Comment=Build eight runs from the king to the ace.
+Exec=lin09-solitaire --game spider
+Icon=org.lin09.spidersolitaire
+Categories=Qt;KDE;Game;CardGame;
+Keywords=cards;patience;game;
+StartupNotify=true

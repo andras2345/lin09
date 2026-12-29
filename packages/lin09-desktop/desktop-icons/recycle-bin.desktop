@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Link
+Name=Recycle Bin
+Name[hu]=Lomtár
+Comment=Files that you have deleted
+Icon=user-trash-full
+EmptyIcon=user-trash
+URL=trash:/

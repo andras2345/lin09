@@ -1,0 +1,13 @@
+#!/bin/bash
+# lin09-asadmin WAYLAND DISPLAY XAUTHORITY FOLDER PROGRAM ARGS...
+# Started by pkexec: gives a program of the administrator a window on the desktop of the user who asked for it.
+[ "$(id -u)" = 0 ] && [ -n "$5" ] || exit 1
+export HOME=/root XDG_RUNTIME_DIR=/run/lin09-admin
+install -d -m 700 "$XDG_RUNTIME_DIR"
+[ -S "$1" ] && export WAYLAND_DISPLAY=$1 QT_QPA_PLATFORM="wayland;xcb" GDK_BACKEND=wayland,x11 MOZ_ENABLE_WAYLAND=1
+[ -n "$2" ] && export DISPLAY=$2
+[ -r "$3" ] && export XAUTHORITY=$3
+export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 QT_NO_SYNTHESIZED_BOLD=1 QT_NO_XDG_DESKTOP_PORTAL=1 GTK_USE_PORTAL=0
+cd "$4" 2> /dev/null || cd /
+shift 4
+exec dbus-run-session -- "$@"

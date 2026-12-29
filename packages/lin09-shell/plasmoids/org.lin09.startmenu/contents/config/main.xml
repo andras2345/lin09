@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kcfg xmlns="http://www.kde.org/standards/kcfg/1.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.kde.org/standards/kcfg/1.0 http://www.kde.org/standards/kcfg/1.0/kcfg.xsd">
+  <kcfgfile name=""/>
+  <group name="General">
+    <entry name="favorites" type="StringList"><default>applications:org.lin09.notepad.desktop,applications:org.lin09.paint.desktop,applications:org.lin09.calculator.desktop,applications:org.lin09.stickynotes.desktop</default></entry>
+    <entry name="suggestions" type="StringList"><default>org.lin09.welcome.desktop,org.lin09.snippingtool.desktop,org.lin09.wordpad.desktop,org.lin09.commandprompt.desktop,org.lin09.photoviewer.desktop,org.lin09.solitaire.desktop,org.lin09.minesweeper.desktop,org.lin09.getprograms.desktop</default></entry>
+    <entry name="favoritesDone" type="Bool"><default>false</default></entry>
+    <!-- what the big button at the lower right does: shutdown, switch, logoff, lock, restart, sleep -->
+    <entry name="powerButton" type="String"><default>shutdown</default></entry>
+    <entry name="largeIcons" type="Bool"><default>true</default></entry>
+    <entry name="recentPrograms" type="Bool"><default>true</default></entry>
+    <entry name="recentItems" type="Bool"><default>true</default></entry>
+    <!-- links at the right -->
+    <entry name="places" type="StringList"><default>home,documents,pictures,music,games,computer,controlpanel,devices,defaults,help</default></entry>
+  </group>
+</kcfg>

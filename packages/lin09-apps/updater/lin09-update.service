@@ -1,0 +1,8 @@
+[Unit]
+Description=Lin09 Update: looks for updates
+After=graphical-session.target
+
+[Service]
+Type=exec
+ExecStart=/usr/bin/lin09-update
+Slice=background.slice

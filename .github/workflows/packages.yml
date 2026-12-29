@@ -1,0 +1,89 @@
+# Builds Lin09's own packages, signs them and publishes the update site
+# (GitHub Pages). Installed Lin09 systems read this site through
+# /etc/yum.repos.d/lin09.repo, which lin09-release puts there.
+#
+# The site is copied first and only packages that built are replaced, so a
+# failed build never removes the last working version.
+# Daily runs rebuild a package only when its spec changed or when the Qt/KDE
+# libraries it builds against changed; such rebuilds get a ".bRUN" release
+# suffix so installed systems see them as newer.
+name: Packages
+
+on:
+  push:
+    branches: [main]
+    paths: ["packages/**", "patches/**", "art/**", "scripts/**", ".github/workflows/packages.yml"]
+  schedule:
+    - cron: "30 3 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Rebuild every package"
+        type: boolean
+        default: false
+      fresh:
+        description: "Start the update site from empty (drops every published package)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  SITE_URL: https://andras2345.github.io/lin09
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    container:
+      image: fedora:45
+      options: --privileged
+    steps:
+      - name: Tools
+        run: |
+          dnf -y upgrade --refresh
+          dnf -y install git rpm-build rpmdevtools rpm-sign systemd-rpm-macros createrepo_c gnupg2 \
+            dnf5-plugins attr librsvg2-tools ImageMagick libjxl-utils python3-fonttools \
+            python3-numpy python3-pillow google-noto-sans-vf-fonts default-fonts-core-sans \
+            plymouth plymouth-devel plymouth-plugin-label plymouth-plugin-script \
+            xorg-x11-server-Xvfb xwd
+      - uses: actions/checkout@v4
+      - name: Copy the current site
+        if: ${{ !inputs.fresh }}
+        run: scripts/ci/mirror-site.sh "$SITE_URL" site
+      - name: Check release numbers
+        if: ${{ !inputs.fresh && hashFiles('scripts/check-releases.sh') != '' }}
+        run: scripts/check-releases.sh site/release/45/x86_64
+      - name: Build what changed
+        env:
+          FORCE: ${{ inputs.force }}
+          RUN: ${{ github.run_number }}
+        run: scripts/ci/build-changed.sh site
+      - name: Sign and lay out the site
+        env:
+          LIN09_SIGNING_KEY: ${{ secrets.LIN09_SIGNING_KEY }}
+        run: scripts/publish-repo.sh repo/lin09 site
+      - name: Keep the packages of the pre-release builds
+        env:
+          LIN09_SIGNING_KEY: ${{ secrets.LIN09_SIGNING_KEY }}
+        run: scripts/ci/old-address.sh "$SITE_URL" site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

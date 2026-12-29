@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Resource Monitor
+GenericName=System Monitor
+Comment=Shows which programs use the processor, the memory, the drives and the network.
+Exec=/usr/bin/lin09-resourcemonitor
+Icon=org.lin09.resourcemonitor
+Categories=Qt;KDE;System;Monitor;X-Lin09-SystemTools;
+Keywords=resmon;perfmon;performance;cpu;memory;disk;network;handle;port;
+StartupNotify=true
+StartupWMClass=org.lin09.resourcemonitor

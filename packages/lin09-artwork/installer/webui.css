@@ -1,0 +1,29 @@
+/* SPDX-License-Identifier: GPL-2.0-or-later */
+/* Lin09 colours and logo for the header of the installer window */
+
+:root {
+    --brand-default: #0b3f96;
+    --brand-default-light: #1f7ad6;
+    /* the same letters as the rest of Lin09 */
+    --pf-t--global--font--family--body: "Noto Sans", sans-serif;
+    --pf-t--global--font--family--heading: "Noto Sans", sans-serif;
+}
+
+.logo {
+    inline-size: 2.5rem;
+    block-size: 2.5rem;
+    background-image: url("logo.png");
+    background-size: contain;
+    background-repeat: no-repeat;
+    filter: none;
+    mix-blend-mode: normal;
+}
+
+.pf-v6-c-page__main-group > .pf-v6-c-page__main-section:first-child {
+    background: linear-gradient(100deg, #1f7ad6, #0b3f96 60%, #0a2f78);
+}
+
+/* Questions about Lin09 are not for the Fedora forum. */
+.feedback-section {
+    display: none;
+}

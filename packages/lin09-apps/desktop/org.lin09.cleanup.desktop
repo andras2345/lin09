@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Disk Cleanup
+GenericName=Free Disk Space
+Comment=Finds files on your hard disk that you can safely delete.
+Exec=lin09-cleanup
+Icon=org.lin09.cleanup
+Categories=Qt;KDE;System;X-Lin09-SystemTools;
+Keywords=disk;space;free;clean;temporary;cleanmgr;
+StartupNotify=true

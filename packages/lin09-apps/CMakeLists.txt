@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+cmake_minimum_required(VERSION 3.22)
+project(lin09-apps VERSION 1.0 LANGUAGES C CXX)
+
+find_package(ECM 6.0 REQUIRED NO_MODULE)
+list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
+include(KDEInstallDirs6)
+include(KDECMakeSettings)
+include(KDECompilerSettings NO_POLICY_SCOPE)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui GuiPrivate Widgets DBus Network PrintSupport Svg Multimedia MultimediaWidgets QuickWidgets WaylandClient)
+find_package(KF6 6.0 REQUIRED COMPONENTS Archive Config CoreAddons DBusAddons GuiAddons IconThemes WindowSystem Service KIO KCMUtils Parts Solid GlobalAccel Notifications JobWidgets Bookmarks ConfigWidgets FileMetaData SyntaxHighlighting ColorScheme Auth StatusNotifierItem Wallet I18n Runner)
+find_package(PlasmaWaylandProtocols REQUIRED)
+find_package(LayerShellQt REQUIRED)
+find_package(PolkitQt6-1 REQUIRED)
+find_package(KF6Screen REQUIRED)
+find_package(Qt6Keychain REQUIRED)
+find_package(lin09glass REQUIRED)
+find_package(packagekitqt6 REQUIRED)
+find_package(LibTaskManager REQUIRED)
+find_package(PkgConfig REQUIRED)
+find_package(ICU REQUIRED COMPONENTS uc i18n)
+find_package(LibArchive REQUIRED)
+find_package(KSaneCore6 REQUIRED)
+pkg_check_modules(Canberra REQUIRED IMPORTED_TARGET libcanberra)
+pkg_check_modules(Systemd REQUIRED IMPORTED_TARGET libsystemd)
+pkg_check_modules(Xkbcommon REQUIRED IMPORTED_TARGET xkbcommon)
+pkg_check_modules(Flatpak REQUIRED IMPORTED_TARGET flatpak)
+find_package(AppStreamQt 1.0 REQUIRED)
+
+remove_definitions(-DQT_NO_CAST_FROM_ASCII -DQT_NO_CAST_TO_ASCII -DQT_NO_CAST_FROM_BYTEARRAY -DQT_NO_FOREACH -DQT_NO_KEYWORDS -DQT_NO_URL_CAST_FROM_STRING -DQT_USE_QSTRINGBUILDER)
+add_compile_options(-fexceptions)
+
+add_subdirectory(lib)
+
+# lin09_app(NAME SOURCES... [LIBS ...]): a program lin09-NAME with its menu entry org.lin09.NAME.desktop
+function(lin09_app name)
+    cmake_parse_arguments(A "" "" "LIBS" ${ARGN})
+    list(TRANSFORM A_UNPARSED_ARGUMENTS PREPEND ${name}/)
+    add_executable(lin09-${name} ${A_UNPARSED_ARGUMENTS})
+    target_link_libraries(lin09-${name} PRIVATE lin09ui ${A_LIBS})
+    install(TARGETS lin09-${name} ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+    install(FILES desktop/org.lin09.${name}.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+endfunction()
+
+include(apps.cmake)

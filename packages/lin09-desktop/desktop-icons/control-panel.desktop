@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Control Panel
+Name[hu]=Vezérlőpult
+Comment=Change the settings of this computer
+Icon=org.lin09.controlpanel
+Exec=lin09-controlpanel
+StartupNotify=true

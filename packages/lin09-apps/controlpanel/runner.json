@@ -1,0 +1,9 @@
+{
+    "KPlugin": {
+        "Description": "Finds settings in the Control Panel",
+        "EnabledByDefault": true,
+        "Icon": "org.lin09.controlpanel",
+        "License": "GPL-2.0+",
+        "Name": "Control Panel"
+    }
+}

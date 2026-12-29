@@ -1,0 +1,22 @@
+Windows Registry Editor Version 5.00
+
+; The settings that Windows programs start with in Lin09. They are set once for every user.
+
+; Lin09's own programs open documents. Wine's Notepad, WordPad and others would otherwise offer themselves for them.
+[HKEY_CURRENT_USER\Software\Wine\FileOpenAssociations]
+"Enable"="N"
+
+; Windows has these letters, Lin09 has others that look much alike
+[HKEY_CURRENT_USER\Software\Wine\Fonts\Replacements]
+"Segoe UI"="Noto Sans"
+"Segoe UI Light"="Noto Sans Light"
+"Segoe UI Semibold"="Noto Sans SemiBold"
+"Calibri"="Carlito"
+"Cambria"="Caladea"
+"Consolas"="Noto Sans Mono"
+
+; Smooth letters
+[HKEY_CURRENT_USER\Control Panel\Desktop]
+"FontSmoothing"="2"
+"FontSmoothingType"=dword:00000001
+"FontSmoothingGamma"=dword:00000578

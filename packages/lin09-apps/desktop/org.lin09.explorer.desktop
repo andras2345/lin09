@@ -1,0 +1,37 @@
+[Desktop Entry]
+Type=Application
+Name=Explorer
+GenericName=File Manager
+Comment=Shows the files and folders on your computer.
+Exec=lin09-explorer %U
+Icon=org.lin09.explorer
+Categories=Qt;KDE;System;FileTools;FileManager;X-Lin09-Accessories;
+Keywords=files;folders;browser;explorer;windows explorer;file manager;
+MimeType=inode/directory;x-scheme-handler/computer;x-scheme-handler/libraries;x-scheme-handler/games;application/zip;application/x-tar;application/x-compressed-tar;application/x-bzip2-compressed-tar;application/x-xz-compressed-tar;application/x-zstd-compressed-tar;application/x-7z-compressed;
+X-KDE-Protocols=KIO
+InitialPreference=20
+StartupNotify=true
+StartupWMClass=org.lin09.explorer
+X-KDE-Shortcuts=Meta+E
+Actions=computer;recent;trash;search;
+
+[Desktop Action computer]
+Name=Computer
+Icon=computer
+Exec=lin09-explorer computer:/
+
+[Desktop Action recent]
+Name=Recent Places
+Icon=document-open-recent
+Exec=lin09-explorer recentlyused:/locations
+
+[Desktop Action trash]
+Name=Recycle Bin
+Icon=user-trash
+Exec=lin09-explorer trash:/
+
+[Desktop Action search]
+Name=Search for Files
+Icon=lin09-search
+Exec=lin09-explorer --search
+X-KDE-Shortcuts=Meta+F,Search

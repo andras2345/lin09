@@ -1,0 +1,10 @@
+[Theme]
+Name=Lin09 Basic
+Group=Basic
+Wallpaper=/usr/share/wallpapers/Lin09
+Color=#b9d1ea
+Intensity=60
+Transparency=false
+ColorScheme=Lin09
+Sounds=lin09
+Pointers=lin09-aero

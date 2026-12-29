@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Volume Mixer
+GenericName=Volume of Programs
+Comment=Sets the volume of the speakers and of each program.
+Exec=lin09-mixer
+Icon=org.lin09.mixer
+Categories=Qt;KDE;AudioVideo;Audio;Mixer;X-Lin09-Accessories;
+Keywords=sound;volume;loudness;sndvol;speakers;mute;
+StartupNotify=true
+NoDisplay=true

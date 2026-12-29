@@ -1,0 +1,14 @@
+# Used instead of Plasma's file when a session runs without systemd. The only change is the shell package, see
+# plasma-workspace/env/lin09-screens.sh.
+[Desktop Entry]
+Exec=env PLASMA_DEFAULT_SHELL=org.kde.plasma.desktop /usr/bin/plasmashell
+X-DBUS-StartupType=Unique
+Name=Plasma
+Type=Application
+StartupNotify=false
+X-DBUS-ServiceName=org.kde.plasmashell
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=0
+Icon=plasma-symbolic
+NoDisplay=true
+X-systemd-skip=true

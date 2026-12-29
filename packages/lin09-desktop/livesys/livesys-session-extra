@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Extra settings for the live system that starts from the USB stick.
+# livesys-main reads this file as root, before the live user signs in.
+
+hostnamectl set-hostname "lin09-live"
+
+# The stick opens the setup with "Install now" and "Try Lin09 without installing", and then the desktop.
+install -Dpm644 /usr/share/lin09/sessions/lin09-live.desktop -t /usr/local/share/wayland-sessions
+sed -i 's/^Session=.*/Session=lin09-live/' /etc/plasmalogin.conf
+
+# "Install Lin09" on the desktop instead of the icon of Fedora's installer
+rm -f /home/liveuser/Desktop/liveinst.desktop /home/liveuser/.local/share/applications/liveinst.desktop \
+    /home/liveuser/.config/kickoffrc
+install -Dpm755 /usr/share/applications/org.lin09.setup.desktop -t /home/liveuser/Desktop
+
+# Do not lock the screen or go to sleep during a test or an installation.
+cat > /home/liveuser/.config/kscreenlockerrc << 'LOCK_EOF'
+[Daemon]
+Autolock=false
+LockOnResume=false
+LOCK_EOF
+cat > /home/liveuser/.config/powerdevilrc << 'POWER_EOF'
+[AC][SuspendAndShutdown]
+AutoSuspendAction=0
+
+[Battery][SuspendAndShutdown]
+AutoSuspendAction=0
+POWER_EOF

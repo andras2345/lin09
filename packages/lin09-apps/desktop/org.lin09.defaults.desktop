@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Default Programs
+Comment=Choose which program opens which file
+Exec=lin09-controlpanel defaults
+Icon=lin09-defaults
+Categories=Qt;KDE;Settings;X-Lin09-Programs;
+Keywords=browser;mail;open with;file types;association;
+StartupNotify=true

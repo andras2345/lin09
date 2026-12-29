@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Scan
+GenericName=Scanner
+Comment=Brings paper and pictures into the computer.
+Exec=lin09-scan
+Icon=org.lin09.scan
+Categories=Qt;KDE;Graphics;Scanning;X-Lin09-Programs;
+Keywords=scanner;copy;document;photo;fax;
+StartupNotify=true

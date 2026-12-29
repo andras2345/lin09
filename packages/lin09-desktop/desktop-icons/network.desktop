@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Link
+Name=Network
+Name[hu]=Hálózat
+Comment=Computers and shared folders on your network
+Icon=network-workgroup
+URL=remote:/

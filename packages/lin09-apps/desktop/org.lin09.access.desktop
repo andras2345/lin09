@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ease of Access Center
+Comment=Make the computer easier to see, hear and use
+Exec=lin09-controlpanel access
+Icon=lin09-cat-access
+Categories=Qt;KDE;Settings;Accessibility;X-Lin09-EaseOfAccess;
+Keywords=accessibility;contrast;sticky keys;blind;deaf;
+StartupNotify=true

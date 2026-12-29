@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Sticky Notes
+Comment=Creates short notes and reminders on the desktop.
+Exec=lin09-stickynotes
+Icon=org.lin09.stickynotes
+Categories=Qt;KDE;Utility;X-Lin09-Accessories;
+Keywords=note;reminder;post;memo;
+StartupNotify=false
+DBusActivatable=false

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Event Viewer
+GenericName=System Log
+Comment=Shows what programs and the system have reported.
+Exec=lin09-events
+Icon=org.lin09.events
+Categories=Qt;KDE;System;X-Lin09-AdminTools;
+Keywords=log;journal;error;crash;eventvwr;
+StartupNotify=true

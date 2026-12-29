@@ -1,0 +1,11 @@
+{
+    "KPackageStructure": "Plasma/LookAndFeel",
+    "KPlugin": {
+        "Authors": [ { "Name": "Lin09" } ],
+        "Category": "",
+        "Description": "The Lin09 desktop",
+        "Id": "org.lin09.desktop",
+        "License": "GPL-2.0-or-later",
+        "Name": "Lin09"
+    }
+}

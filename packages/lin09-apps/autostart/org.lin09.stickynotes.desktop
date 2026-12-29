@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Sticky Notes
+Exec=lin09-stickynotes --session
+Icon=org.lin09.stickynotes
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-condition=lin09-stickynotesrc:General:Open:false

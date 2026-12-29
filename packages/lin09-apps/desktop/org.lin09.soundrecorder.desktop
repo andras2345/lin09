@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Sound Recorder
+GenericName=Sound Recorder
+Comment=Records sound from the microphone and saves it as a file.
+Exec=lin09-soundrecorder
+Icon=org.lin09.soundrecorder
+Categories=Qt;KDE;AudioVideo;Audio;Recorder;X-Lin09-Accessories;
+Keywords=record;microphone;voice;memo;audio;
+StartupNotify=true

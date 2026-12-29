@@ -1,0 +1,10 @@
+[Theme]
+Name=Dusk
+Group=Aero
+Wallpaper=/usr/share/wallpapers/Lin09-Dusk
+Color=#8a48b8
+Intensity=50
+Transparency=true
+ColorScheme=Lin09
+Sounds=lin09
+Pointers=lin09-aero

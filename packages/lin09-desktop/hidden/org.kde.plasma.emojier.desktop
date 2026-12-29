@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Emoji Selector
+Exec=plasma-emojier
+Icon=preferences-desktop-emoticons
+NoDisplay=true

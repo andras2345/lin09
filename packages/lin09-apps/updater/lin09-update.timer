@@ -1,0 +1,13 @@
+[Unit]
+Description=Looks for updates now and then
+PartOf=graphical-session.target
+# the stick is not updated
+ConditionKernelCommandLine=!rd.live.image
+
+[Timer]
+OnActiveSec=2min
+OnUnitActiveSec=3h
+RandomizedDelaySec=2min
+
+[Install]
+WantedBy=graphical-session.target

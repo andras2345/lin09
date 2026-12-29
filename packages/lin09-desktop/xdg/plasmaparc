@@ -1,0 +1,6 @@
+# The volume display of KDE appears at every change, also while a slider is moved. Lin09's own sign in the
+# notification area shows it for the volume keys only.
+[General]
+VolumeOsd=false
+MuteOsd=false
+DefaultOutputDeviceOsd=false

@@ -1,0 +1,11 @@
+{
+    "KPlugin": {
+        "Authors": [{"Name": "Lin09"}],
+        "Category": "Appearance",
+        "Description": "Keeps the glass of window frames from flickering when something below or beside them changes",
+        "EnabledByDefault": true,
+        "Icon": "preferences-desktop-effects",
+        "License": "GPL",
+        "Name": "Steady Glass"
+    }
+}

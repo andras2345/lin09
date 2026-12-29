@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Mobility Center
+GenericName=Laptop Settings
+Comment=Brightness, volume, battery, wireless network and screens in one window
+Exec=lin09-mobilitycenter
+Icon=org.lin09.mobilitycenter
+Categories=Qt;KDE;Utility;X-Lin09-Accessories;
+Keywords=laptop;brightness;volume;battery;power;wireless;rotate;projector;presentation;
+StartupNotify=true
+X-KDE-Shortcuts=Meta+X

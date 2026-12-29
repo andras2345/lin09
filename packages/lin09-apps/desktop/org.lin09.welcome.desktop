@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Getting Started
+GenericName=First Steps
+Comment=What is new in Lin09, and the first things to set.
+Exec=lin09-controlpanel started
+Icon=org.lin09.welcome
+Categories=Qt;KDE;System;X-Lin09-Accessories;
+Keywords=welcome;tour;introduction;first;new;
+StartupNotify=true

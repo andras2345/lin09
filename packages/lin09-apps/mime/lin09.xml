@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-rdp">
+    <comment>Remote Desktop Connection</comment>
+    <alias type="application/rdp"/>
+    <icon name="org.lin09.remotedesktop"/>
+    <glob pattern="*.rdp" weight="70"/>
+  </mime-type>
+</mime-info>

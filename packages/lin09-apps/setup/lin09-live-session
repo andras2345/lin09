@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The session of the stick: first the setup with "Install now" and "Try Lin09 without installing", then the desktop.
+# The word lin09.desktop on the kernel's command line leaves out the setup.
+if ! grep -qw lin09.desktop /proc/cmdline; then
+    /usr/libexec/lin09-kiosk "/usr/bin/lin09-setup --boot"
+fi
+exec /usr/libexec/plasma-dbus-run-session-if-needed /usr/bin/startplasma-wayland

@@ -1,0 +1,7 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The Firewall page of the Control Panel and the Resource Monitor read the settings of the firewall. As in Fedora's desktop
+// editions, whoever sits at the computer may read them without a password. Changing them takes an administrator.
+polkit.addRule(function(action, subject) {
+    if (/^org\.fedoraproject\.FirewallD1\..*info$/.test(action.id) && subject.local && subject.active)
+        return polkit.Result.YES;
+});

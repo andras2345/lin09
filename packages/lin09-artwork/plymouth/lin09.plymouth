@@ -1,0 +1,9 @@
+[Plymouth Theme]
+Name=Lin09
+Description=Three lights that join into the three leaves
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/lin09
+ScriptFile=/usr/share/plymouth/themes/lin09/lin09.script
+ConsoleLogBackgroundColor=0x0a1a33

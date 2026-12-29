@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [{"Name": "Lin09"}],
+        "Category": "Window Management",
+        "Description": "Shake a window to minimize all others",
+        "EnabledByDefault": true,
+        "Icon": "preferences-system-windows",
+        "Id": "lin09-shake",
+        "License": "GPL",
+        "Name": "Aero Shake"
+    },
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}

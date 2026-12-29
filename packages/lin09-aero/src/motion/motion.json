@@ -1,0 +1,11 @@
+{
+    "KPlugin": {
+        "Authors": [{"Name": "Lin09"}],
+        "Category": "Appearance",
+        "Description": "Windows swing up when they open, fall back when they close, and glide to the taskbar and to the edges of the screen",
+        "EnabledByDefault": true,
+        "Icon": "preferences-system-windows-effect-scale",
+        "License": "GPL",
+        "Name": "Aero Windows"
+    }
+}

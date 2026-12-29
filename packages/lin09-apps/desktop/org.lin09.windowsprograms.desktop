@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Programs
+GenericName=Runs programs made for Windows
+Comment=Opens programs, installation files, batch files and shortcuts that were made for Windows
+Exec=lin09-windowsprograms %f
+Icon=lin09-windowsprograms
+NoDisplay=true
+StartupNotify=true
+MimeType=application/vnd.microsoft.portable-executable;application/x-msdownload;application/x-dosexec;application/x-ms-dos-executable;application/x-msi;application/vnd.ms-msi;application/x-ms-shortcut;application/x-bat;application/x-ms-ne-executable;

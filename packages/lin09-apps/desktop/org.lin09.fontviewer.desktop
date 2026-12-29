@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Font Viewer
+GenericName=Font Viewer
+Comment=Shows what a font looks like, prints it and installs it.
+Exec=lin09-fontviewer %f
+Icon=lin09-fonts
+Categories=Qt;KDE;Utility;
+MimeType=font/ttf;font/otf;font/collection;application/x-font-ttf;application/x-font-otf;application/x-font-type1;
+NoDisplay=true
+StartupNotify=true

@@ -1,0 +1,10 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Opens the sign-in screen of Lin09. It talks to the sign-in service in the language of Plasma @PLASMA_RELEASE@. With
+# another release, or if it ends with an error, Plasma's own sign-in screen opens, so that nobody is locked out.
+if [ "$(rpm -q --queryformat '%{version}' plasma-login-manager | cut -d. -f1,2)" = "@PLASMA_RELEASE@" ]; then
+    # the same fonts and pointer as on the desktop
+    [ -r /etc/xdg/plasma-workspace/env/lin09-fonts.sh ] && . /etc/xdg/plasma-workspace/env/lin09-fonts.sh
+    /usr/libexec/lin09-greeter && exit
+fi
+exec /usr/libexec/plasma-login-greeter

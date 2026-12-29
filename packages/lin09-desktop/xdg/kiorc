@@ -1,0 +1,3 @@
+[Executable scripts]
+# A file that is marked as a program starts when it is opened. Downloaded files are not marked.
+behaviourOnLaunch=execute

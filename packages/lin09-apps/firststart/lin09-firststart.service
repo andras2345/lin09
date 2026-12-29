@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The display manager opens the first start instead of the sign-in screen, as long as nobody has an account.
+[Unit]
+Description=First start of Lin09
+After=systemd-user-sessions.service systemd-sysusers.service systemd-tmpfiles-setup.service
+Before=display-manager.service
+ConditionPathExists=!/etc/lin09/firststart-done
+ConditionKernelCommandLine=!rd.live.image
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/lin09-firststart-helper --prepare
+
+[Install]
+WantedBy=graphical.target

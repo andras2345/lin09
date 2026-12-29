@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Credential Manager
+Exec=/usr/libexec/lin09/lin09-vault
+Icon=kwalletmanager
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=1

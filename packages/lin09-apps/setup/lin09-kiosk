@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# Shows one program on the whole screen: the window manager runs without a desktop until the program ends,
+# and passes on its exit code. Used by the setup of the stick and by the first start.
+# Usage: lin09-kiosk "PROGRAM ARGUMENTS"
+export XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6 XDG_SESSION_TYPE=wayland
+# the same fonts, pointer and settings as on the desktop
+[ -r /etc/xdg/plasma-workspace/env/lin09-fonts.sh ] && . /etc/xdg/plasma-workspace/env/lin09-fonts.sh
+export XCURSOR_THEME=lin09-aero XCURSOR_SIZE=24
+# --locale1: the keyboard layout is the one that the system is set to
+exec kwin_wayland --no-lockscreen --no-global-shortcuts --no-kactivities --locale1 --inputmethod plasma-keyboard --exit-with-session "$1"

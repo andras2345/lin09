@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=WordPad
+GenericName=Word Processor
+Comment=Creates and edits text documents with complex formatting.
+Exec=lin09-wordpad %f
+Icon=org.lin09.wordpad
+Categories=Qt;KDE;Office;WordProcessor;X-Lin09-Accessories;
+Keywords=word;document;letter;docx;odt;rtf;write;
+MimeType=application/rtf;text/rtf;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.oasis.opendocument.text;
+StartupNotify=true

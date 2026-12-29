@@ -1,0 +1,10 @@
+[Theme]
+Name=Forest
+Group=Aero
+Wallpaper=/usr/share/wallpapers/Lin09-Forest
+Color=#4fae2a
+Intensity=44
+Transparency=true
+ColorScheme=Lin09
+Sounds=lin09
+Pointers=lin09-aero

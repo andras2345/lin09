@@ -1,0 +1,14 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The first start of Lin09 runs before anybody has an account and a password.
+polkit.addRule(function (action, subject) {
+    if (subject.user != "lin09-firststart")
+        return polkit.Result.NOT_HANDLED;
+    var allowed = [
+        "org.lin09.firststart",
+        "org.freedesktop.NetworkManager.enable-disable-wifi",
+        "org.freedesktop.NetworkManager.network-control",
+        "org.freedesktop.NetworkManager.settings.modify.system",
+        "org.freedesktop.NetworkManager.wifi.scan"
+    ];
+    return allowed.indexOf(action.id) >= 0 ? polkit.Result.YES : polkit.Result.NOT_HANDLED;
+});

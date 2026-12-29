@@ -1,0 +1,10 @@
+[Theme]
+Name=Ocean
+Group=Aero
+Wallpaper=/usr/share/wallpapers/Lin09-Ocean
+Color=#32cdcd
+Intensity=48
+Transparency=true
+ColorScheme=Lin09
+Sounds=lin09
+Pointers=lin09-aero

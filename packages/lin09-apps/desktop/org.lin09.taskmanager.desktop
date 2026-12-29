@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Name=Task Manager
+GenericName=System Monitor
+Comment=Shows what runs on your computer, and ends what no longer answers.
+Exec=/usr/bin/lin09-taskmanager
+Icon=org.lin09.taskmanager
+Categories=Qt;KDE;System;Monitor;X-Lin09-SystemTools;
+Keywords=task;process;kill;cpu;memory;performance;services;taskmgr;
+StartupNotify=true
+StartupWMClass=org.lin09.taskmanager
+X-KDE-Shortcuts=Ctrl+Shift+Esc
+X-KDE-Wayland-Interfaces=org_kde_plasma_window_management,org_kde_plasma_activation_feedback
+Actions=services;
+
+[Desktop Action services]
+Name=Services
+Icon=lin09-service
+Exec=/usr/bin/lin09-taskmanager --services

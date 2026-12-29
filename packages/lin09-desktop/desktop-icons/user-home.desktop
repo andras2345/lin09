@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Personal Folder
+Name[hu]=Saját mappa
+Comment=Your documents, pictures and other files
+Icon=user-home
+Exec=lin09-explorer ~
+StartupNotify=true
+X-Lin09-Place=home:/

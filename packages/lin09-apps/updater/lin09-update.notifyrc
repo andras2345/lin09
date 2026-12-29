@@ -1,0 +1,17 @@
+[Global]
+IconName=lin09-update
+Comment=Lin09 Update
+Name=Lin09 Update
+DesktopEntry=org.lin09.update
+
+[Event/available]
+Name=New updates are available
+Action=Popup
+
+[Event/installed]
+Name=Updates were installed
+Action=Popup
+
+[Event/failed]
+Name=Updates were not installed
+Action=Popup

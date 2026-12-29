@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{"Name": "Lin09"}],
+        "Category": "Windows and Tasks",
+        "Description": "Look at the desktop, or go to it",
+        "EnabledByDefault": true,
+        "Icon": "user-desktop",
+        "Id": "org.lin09.showdesktop",
+        "License": "GPL-2.0+",
+        "Name": "Show Desktop",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

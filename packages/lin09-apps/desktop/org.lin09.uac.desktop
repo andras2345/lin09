@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=User Account Control
+Comment=Asks before a program changes this computer
+Exec=/usr/libexec/lin09-uac
+Icon=lin09-shield
+NoDisplay=true
+StartupNotify=false

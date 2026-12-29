@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Disk Management
+GenericName=Partitions
+Comment=Creates, formats, shrinks and deletes partitions.
+Exec=lin09-disks
+Icon=org.lin09.disks
+Categories=Qt;KDE;System;X-Lin09-AdminTools;
+Keywords=partition;format;drive;volume;shrink;extend;diskmgmt;
+StartupNotify=true

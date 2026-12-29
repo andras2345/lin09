@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Menu Editor
+Exec=kmenuedit
+Icon=kmenuedit
+NoDisplay=true

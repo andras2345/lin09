@@ -1,0 +1,137 @@
+<!DOCTYPE Menu PUBLIC "-//freedesktop//DTD Menu 1.0//EN" "http://www.freedesktop.org/standards/menu-spec/1.0/menu.dtd">
+<!-- SPDX-License-Identifier: GPL-2.0-or-later
+     "All Programs" in the Start menu: a few programs at the top, then folders. A folder without programs doesn't show. -->
+<Menu>
+	<Name>Applications</Name>
+	<Directory>lin09-programs.directory</Directory>
+	<DefaultAppDirs/>
+	<DefaultDirectoryDirs/>
+	<DefaultLayout>
+		<Merge type="files"/>
+		<Merge type="menus"/>
+	</DefaultLayout>
+	<Include>
+		<Category>X-Lin09-Programs</Category>
+		<Filename>org.mozilla.firefox.desktop</Filename>
+	</Include>
+	<Menu>
+		<Name>Accessories</Name>
+		<Directory>lin09-accessories.directory</Directory>
+		<Include>
+			<Category>X-Lin09-Accessories</Category>
+		</Include>
+		<Menu>
+			<Name>Ease of Access</Name>
+			<Directory>lin09-access.directory</Directory>
+			<Include>
+				<Category>X-Lin09-EaseOfAccess</Category>
+			</Include>
+		</Menu>
+		<Menu>
+			<Name>System Tools</Name>
+			<Directory>lin09-systemtools.directory</Directory>
+			<Include>
+				<Category>X-Lin09-SystemTools</Category>
+			</Include>
+		</Menu>
+	</Menu>
+	<Menu>
+		<Name>Administrative Tools</Name>
+		<Directory>lin09-admintools.directory</Directory>
+		<Include>
+			<Category>X-Lin09-AdminTools</Category>
+			<Category>X-Red-Hat-ServerConfig</Category>
+		</Include>
+	</Menu>
+	<Menu>
+		<Name>Games</Name>
+		<Directory>lin09-games.directory</Directory>
+		<Include>
+			<Category>Game</Category>
+		</Include>
+	</Menu>
+	<Menu>
+		<Name>Maintenance</Name>
+		<Directory>lin09-maintenance.directory</Directory>
+		<Include>
+			<Category>X-Lin09-Maintenance</Category>
+		</Include>
+	</Menu>
+	<Menu>
+		<Name>Education</Name>
+		<Directory>lin09-education.directory</Directory>
+		<Include>
+			<Category>Education</Category>
+			<Category>Science</Category>
+		</Include>
+	</Menu>
+	<Menu>
+		<Name>Graphics</Name>
+		<Directory>lin09-graphics.directory</Directory>
+		<Include>
+			<Category>Graphics</Category>
+		</Include>
+		<Exclude>
+			<Category>X-Lin09-Accessories</Category>
+			<Category>X-Lin09-Programs</Category>
+		</Exclude>
+	</Menu>
+	<Menu>
+		<Name>Internet</Name>
+		<Directory>lin09-internet.directory</Directory>
+		<Include>
+			<Category>Network</Category>
+		</Include>
+		<Exclude>
+			<Category>X-Lin09-Accessories</Category>
+			<Category>Game</Category>
+			<Category>Settings</Category>
+			<Filename>org.mozilla.firefox.desktop</Filename>
+		</Exclude>
+	</Menu>
+	<Menu>
+		<Name>Multimedia</Name>
+		<Directory>lin09-multimedia.directory</Directory>
+		<Include>
+			<Category>AudioVideo</Category>
+		</Include>
+		<Exclude>
+			<Category>X-Lin09-Accessories</Category>
+			<Category>X-Lin09-Programs</Category>
+		</Exclude>
+	</Menu>
+	<Menu>
+		<Name>Office</Name>
+		<Directory>lin09-office.directory</Directory>
+		<Include>
+			<Category>Office</Category>
+		</Include>
+		<Exclude>
+			<Category>X-Lin09-Accessories</Category>
+		</Exclude>
+	</Menu>
+	<Menu>
+		<Name>Programming</Name>
+		<Directory>lin09-programming.directory</Directory>
+		<Include>
+			<Category>Development</Category>
+		</Include>
+	</Menu>
+	<Menu>
+		<Name>More Programs</Name>
+		<Directory>lin09-more.directory</Directory>
+		<OnlyUnallocated/>
+		<Include>
+			<Not>
+				<!-- the Control Panel has them -->
+				<Category>Settings</Category>
+				<Category>Screensaver</Category>
+				<Filename>org.lin09.controlpanel.desktop</Filename>
+			</Not>
+		</Include>
+	</Menu>
+	<!-- programs that bring their own folder, for example Windows programs in Wine -->
+	<DefaultMergeDirs/>
+	<!-- the user's own changes with the Menu Editor -->
+	<MergeFile>applications-kmenuedit.menu</MergeFile>
+</Menu>

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Wine winefile
+Exec=wine winefile
+Icon=wine
+NoDisplay=true

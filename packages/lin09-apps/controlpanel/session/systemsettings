@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# KDE's settings program is not a part of Lin09: all settings pages are in the Control Panel. KDE's own parts, such as
+# the network icon beside the clock, open a page with "systemsettings kcm_NAME". "kinfocenter" is a link to this file.
+case ${0##*/}$# in
+kinfocenter0) set -- info ;;
+esac
+exec lin09-controlpanel "$@"

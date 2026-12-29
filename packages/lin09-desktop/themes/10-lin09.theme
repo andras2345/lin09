@@ -1,0 +1,10 @@
+[Theme]
+Name=Lin09
+Group=Aero
+Wallpaper=/usr/share/wallpapers/Lin09
+Color=#74b8fc
+Intensity=45
+Transparency=true
+ColorScheme=Lin09
+Sounds=lin09
+Pointers=lin09-aero

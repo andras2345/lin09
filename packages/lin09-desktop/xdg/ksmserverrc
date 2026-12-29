@@ -1,0 +1,5 @@
+# "Shut down" in the Start menu shuts down at once, and the next start begins with an empty desktop, as in Windows 7.
+# Both can be changed in the Control Panel: System Configuration, "Signing In".
+[General]
+confirmLogout=false
+loginMode=emptySession

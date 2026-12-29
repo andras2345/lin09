@@ -1,0 +1,19 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The sign-in screen may not read the passwords, but it should not ask for one where there is none. This writes the
+# names of the accounts without a password for it. If such an account is the only one, its desktop opens at the start
+# of the computer without a click, as long as nobody has chosen another automatic sign-in.
+umask 022
+names=/run/lin09/no-password
+automatic=/etc/plasmalogin.conf.d/00-lin09-automatic.conf
+
+mkdir -p /run/lin09
+awk -F: '$2 == "" { print $1 }' /etc/shadow > $names.new && mv $names.new $names
+
+people=$(getent passwd | awk -F: '$3 >= 1000 && $3 < 60000 && $7 !~ /(nologin|false)$/ { print $1 }')
+if [ -n "$people" ] && grep --quiet --line-regexp --fixed-strings -- "$people" $names && [ "$(echo "$people" | wc -l)" = 1 ]; then
+    mkdir -p "${automatic%/*}"
+    printf '# written by lin09-signin-accounts: the only account has no password\n[Autologin]\nUser=%s\nSession=plasma\n' "$people" > $automatic
+else
+    rm -f $automatic
+fi

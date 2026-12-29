@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Lin09"
+            }
+        ],
+        "Category": "Date and Time",
+        "Description": "Look at the day and leaf through the months of the year.",
+        "EnabledByDefault": true,
+        "Icon": "lin09-gadget-calendar",
+        "Id": "org.lin09.gadget.calendar",
+        "License": "GPL-2.0+",
+        "Name": "Calendar",
+        "Version": "1.0"
+    },
+    "X-Lin09-Sizes": "146x146;146x292",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

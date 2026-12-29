@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Control Panel
+Comment=Settings of this computer
+Exec=lin09-properties
+Icon=org.lin09.controlpanel
+NoDisplay=true
+Categories=Settings;

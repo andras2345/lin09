@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Photo Viewer
+GenericName=Picture Viewer
+Comment=Shows your pictures.
+Exec=lin09-photoviewer %f
+Icon=org.lin09.photoviewer
+Categories=Qt;KDE;Graphics;Viewer;Photography;RasterGraphics;X-Lin09-Programs;
+Keywords=photo;picture;image;viewer;slide show;windows photo viewer;
+MimeType=image/jpeg;image/png;image/gif;image/bmp;image/webp;image/avif;image/heif;image/heic;image/jxl;image/tiff;image/svg+xml;image/svg+xml-compressed;image/x-icon;image/vnd.microsoft.icon;image/x-portable-pixmap;image/x-portable-graymap;image/x-portable-bitmap;image/x-portable-anymap;image/x-tga;image/x-xbitmap;image/x-xpixmap;image/vnd.adobe.photoshop;image/x-xcf;image/x-eps;image/jp2;image/x-exr;image/x-adobe-dng;image/x-canon-cr2;image/x-canon-cr3;image/x-nikon-nef;image/x-sony-arw;image/x-panasonic-rw2;image/x-olympus-orf;image/x-fuji-raf;image/x-pentax-pef;
+InitialPreference=20
+StartupNotify=true
+StartupWMClass=org.lin09.photoviewer

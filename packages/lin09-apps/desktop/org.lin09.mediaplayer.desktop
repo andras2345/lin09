@@ -1,0 +1,24 @@
+[Desktop Entry]
+Type=Application
+Name=Media Player
+GenericName=Music and Video Player
+Comment=Plays your music and videos.
+Exec=lin09-mediaplayer %U
+Icon=org.lin09.mediaplayer
+Categories=Qt;KDE;AudioVideo;Audio;Video;Player;X-Lin09-Programs;
+Keywords=music;video;songs;movies;player;windows media player;
+MimeType=audio/mpeg;audio/mp4;audio/aac;audio/x-m4a;audio/flac;audio/x-flac;audio/ogg;audio/vorbis;audio/x-vorbis+ogg;audio/opus;audio/x-opus+ogg;audio/wav;audio/x-wav;audio/vnd.wave;audio/x-ms-wma;audio/x-matroska;audio/webm;audio/x-aiff;audio/x-ape;audio/x-musepack;audio/x-wavpack;audio/mpegurl;audio/x-mpegurl;application/x-ogg;application/ogg;video/mp4;video/x-m4v;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;video/ogg;video/x-theora+ogg;video/x-ms-wmv;video/x-flv;video/mp2t;video/3gpp;video/3gpp2;application/vnd.apple.mpegurl;application/x-matroska;x-scheme-handler/icy;x-scheme-handler/icyx;
+InitialPreference=20
+StartupNotify=true
+StartupWMClass=org.lin09.mediaplayer
+Actions=playall;resume;
+
+[Desktop Action playall]
+Name=Play all music
+Icon=media-playback-start
+Exec=lin09-mediaplayer --shuffle-all
+
+[Desktop Action resume]
+Name=Resume previous list
+Icon=view-media-playlist
+Exec=lin09-mediaplayer --resume

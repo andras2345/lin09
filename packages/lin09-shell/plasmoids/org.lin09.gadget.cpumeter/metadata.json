@@ -1,0 +1,20 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Lin09"
+            }
+        ],
+        "Category": "System Information",
+        "Description": "See how busy the processor is and how much memory is in use.",
+        "EnabledByDefault": true,
+        "Icon": "lin09-gadget-cpumeter",
+        "Id": "org.lin09.gadget.cpumeter",
+        "License": "GPL-2.0+",
+        "Name": "CPU Meter",
+        "Version": "1.0"
+    },
+    "X-Lin09-Sizes": "146x118;216x174",
+    "X-Plasma-API-Minimum-Version": "6.0"
+}

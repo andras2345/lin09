@@ -1,0 +1,53 @@
+#!/bin/bash
+# lin09-cleanup-helper sizes | clean WHAT...
+# The part of Disk Cleanup that needs the rights of the administrator. Started by pkexec.
+export PATH=/usr/sbin:/usr/bin LC_ALL=C
+[ "$(id -u)" = 0 ] || exit 1
+
+sum() { awk '{ s += $1 } END { printf "%d\n", s }'; }
+packages() { # downloaded files, unless an update waits for the next start
+	[ -e /var/lib/PackageKit/prepared-update ] || [ -e /system-update ] ||
+		find /var/cache/libdnf5 /var/cache/dnf /var/cache/PackageKit -xdev -type f -name '*.rpm' "$@" 2> /dev/null
+}
+logs() { find /var/log/journal -xdev -type f -name '*@*.journal*' -mtime +7 "$@" 2> /dev/null; }
+crashes() { find /var/lib/systemd/coredump -xdev -type f "$@" 2> /dev/null; }
+kernels() { # versions that are neither running nor the newest
+	local newest
+	newest=$(rpm -q kernel-core --qf '%{INSTALLTIME} %{VERSION}-%{RELEASE}.%{ARCH}\n' 2> /dev/null | sort -n | tail -n 1 | cut -d ' ' -f 2)
+	rpm -q kernel-core --qf '%{VERSION}-%{RELEASE}.%{ARCH}\n' 2> /dev/null | grep -vxF -e "$(uname -r)" -e "$newest"
+}
+parts() { # the packages of these versions
+	local v
+	for v in $(kernels); do
+		rpm -qa --qf '%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\n' 'kernel*' | grep -E "^kernel[a-z-]*-${v//./\\.}\$"
+	done
+}
+
+case $1 in
+sizes)
+	echo "updates $(packages -printf '%s\n' | sum)"
+	echo "logs $(logs -printf '%s\n' | sum)"
+	echo "crashes $(crashes -printf '%s\n' | sum)"
+	old=$(parts)
+	# shellcheck disable=SC2086 # one word for each package
+	echo "kernels $([ -z "$old" ] && echo 0 || rpm -q --qf '%{LONGSIZE}\n' $old | sum)"
+	;;
+clean)
+	shift
+	failed=0
+	for what in "$@"; do
+		case $what in
+		updates) packages -delete || failed=1 ;;
+		logs) journalctl --quiet --vacuum-time=7d || failed=1 ;;
+		crashes) crashes -delete || failed=1 ;;
+		kernels)
+			old=$(parts)
+			# shellcheck disable=SC2086
+			[ -z "$old" ] || dnf5 --assumeyes --quiet remove $old || failed=1
+			;;
+		esac
+	done
+	exit $((failed * 2))
+	;;
+*) exit 1 ;;
+esac

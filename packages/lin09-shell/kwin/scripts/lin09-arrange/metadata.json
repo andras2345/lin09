@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [{"Name": "Lin09"}],
+        "Category": "Window Management",
+        "Description": "Cascade windows, or show them stacked or side by side (right-click the taskbar)",
+        "EnabledByDefault": true,
+        "Icon": "preferences-system-windows",
+        "Id": "lin09-arrange",
+        "License": "GPL",
+        "Name": "Arrange Windows"
+    },
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}

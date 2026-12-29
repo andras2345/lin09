@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Set Up a Connection or Network
+Comment=Wireless networks, VPN, broadband connections and hotspots
+Exec=lin09-connect
+Icon=lin09-connections
+NoDisplay=true
+StartupNotify=true

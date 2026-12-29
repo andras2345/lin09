@@ -1,0 +1,179 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Changes settings of the whole computer for the windows of the Control Panel, which start it with pkexec.
+
+  lin09-settings-helper time-server NAME       the clock follows this server from now on
+  lin09-settings-helper time-sync NAME         sets the clock after this server once
+  lin09-settings-helper boot-list              the operating systems of this computer, and what happens at the start, as JSON
+  lin09-settings-helper boot-menu SECONDS ID   how long the list of operating systems shows, and which one starts by itself
+  lin09-settings-helper restart-after-failure yes|no
+  lin09-settings-helper memory SIZE            compressed memory: "auto", "none" or a number of megabytes
+  lin09-settings-helper variables NAME[=VALUE]...  environment variables for everybody; without a value one goes away
+
+What goes wrong is said on the standard output, in one line for the person in front of the computer.
+"""
+
+import glob
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+
+ENVIRONMENT = {"PATH": "/usr/sbin:/usr/bin", "LC_ALL": "C.UTF-8"}
+
+
+def fail(text):
+    print(text)
+    sys.exit(1)
+
+
+def run(*command):
+    done = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", env=ENVIRONMENT, check=False)
+    if done.returncode != 0:
+        fail(done.stdout.strip().splitlines()[-1] if done.stdout.strip() else f"{command[0]} ended with {done.returncode}.")
+    return done.stdout
+
+
+def write(path, text):
+    """The new file takes the place of the old one at once, with the same rights and the same label."""
+    mode = os.stat(path).st_mode & 0o7777 if os.path.exists(path) else 0o644
+    with tempfile.NamedTemporaryFile("w", dir=os.path.dirname(path), delete=False, encoding="utf-8") as new:
+        new.write(text)
+        new.flush()
+        os.fchmod(new.fileno(), mode)
+        os.fsync(new.fileno())
+    os.replace(new.name, path)
+    subprocess.run(["restorecon", path], env=ENVIRONMENT, stderr=subprocess.DEVNULL, check=False)
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8") as file:
+            return file.read()
+    except FileNotFoundError:
+        return ""
+
+
+def server(name):
+    if not re.fullmatch(r"[A-Za-z0-9.:-]{1,253}", name) or name.startswith("-"):
+        fail("This is not the name of a server.")
+    return name
+
+
+def time_server(name):
+    """Fedora's file names a pool of servers; a pool with one address works too."""
+    lines = [line for line in read("/etc/chrony.conf").splitlines() if not re.match(r"\s*(pool|server)\s", line)]
+    write("/etc/chrony.conf", "\n".join([f"pool {server(name)} iburst", *lines]) + "\n")
+    run("systemctl", "try-restart", "chronyd.service")
+
+
+def time_sync(name):
+    """Asks this server only, and tells the difference. The service must not hold the port meanwhile."""
+    on = subprocess.run(["systemctl", "is-active", "-q", "chronyd.service"], env=ENVIRONMENT, check=False).returncode == 0
+    if on and re.search(rf"^\s*(pool|server)\s+{re.escape(server(name))}\s", read("/etc/chrony.conf"), re.MULTILINE):
+        run("systemctl", "restart", "chronyd.service")
+        run("chronyc", "waitsync", "10", "0", "0", "1")
+        run("chronyc", "makestep")
+        return
+    if on:
+        run("systemctl", "stop", "chronyd.service")
+    try:
+        run("chronyd", "-q", "-t", "15", f"pool {server(name)} iburst")
+    finally:
+        if on:
+            time.sleep(0.2)
+            run("systemctl", "start", "chronyd.service")
+
+
+def boot_list():
+    """Kernels of Lin09 are files of their own, other systems are entries of the menu that os-prober found."""
+    saved = {}
+    if os.path.exists("/boot/grub2/grubenv"):
+        saved = dict(line.split("=", 1) for line in run("grub2-editenv", "-", "list").splitlines() if "=" in line)
+    entries = []
+    for path in glob.glob("/boot/loader/entries/*.conf"):
+        fields = dict(line.split(None, 1) for line in read(path).splitlines() if len(line.split(None, 1)) == 2)
+        entries.append({"id": os.path.basename(path)[:-len(".conf")], "name": fields.get("title", "Lin09"), "version": fields.get("version", "")})
+    entries.sort(key=lambda e: ("rescue" not in e["id"], [int(x) for x in re.findall(r"\d+", e["version"])]), reverse=True)
+    for title, name in re.findall(r"^\s*menuentry '([^']+)'[^\n]*\$menuentry_id_option '([^']+)'", read("/boot/grub2/grub.cfg"), re.MULTILINE):
+        if name.startswith("osprober") and "uefi-firmware" not in name:
+            entries.append({"id": name, "name": title})
+    text = read("/etc/default/grub")
+    timeout = re.search(r'^GRUB_TIMEOUT="?(\d+)', text, re.MULTILINE)
+    hidden = re.search(r'^GRUB_TIMEOUT_STYLE="?hidden', text, re.MULTILINE) or saved.get("menu_auto_hide", "") in ("1", "2")
+    chosen = saved.get("saved_entry", "")
+    if chosen not in (e["id"] for e in entries) and entries:
+        chosen = entries[int(chosen)]["id"] if chosen.isdigit() and int(chosen) < len(entries) else entries[0]["id"]
+    with open("/proc/sys/kernel/panic", encoding="ascii") as file:
+        restart = int(file.read()) != 0
+    print(json.dumps({"entries": entries, "chosen": chosen, "seconds": 0 if hidden else int(timeout[1]) if timeout else 5, "restart": restart}))
+
+
+def boot_menu(seconds, entry):
+    if not re.fullmatch(r"\d{1,3}", seconds) or not re.fullmatch(r"[A-Za-z0-9 ()./:,_+~-]{0,200}", entry):
+        fail("These settings can't be used for the list of operating systems.")
+    text = read("/etc/default/grub")
+    for key, value in (("GRUB_TIMEOUT", seconds), ("GRUB_TIMEOUT_STYLE", "menu" if int(seconds) else "hidden")):
+        text = re.sub(rf"^{key}=.*\n?", "", text, flags=re.MULTILINE).rstrip("\n") + f"\n{key}={value}\n"
+    write("/etc/default/grub", text)
+    run("grub2-mkconfig", "-o", "/boot/grub2/grub.cfg")
+    run("grub2-editenv", "-", "unset", "menu_auto_hide")
+    if entry:
+        run("grub2-set-default", entry)
+
+
+def restart_after_failure(answer):
+    """The kernel waits this many seconds after a failure before it starts the computer again; 0 means that it stays as it is."""
+    seconds = {"yes": 10, "no": 0}.get(answer)
+    if seconds is None:
+        fail("The answer has to be yes or no.")
+    write("/etc/sysctl.d/90-lin09-failure.conf", f"# \"Startup and Recovery\" in the System Properties\nkernel.panic = {seconds}\n")
+    run("sysctl", "-q", f"kernel.panic={seconds}")
+
+
+def memory(size):
+    """The compressed part of the memory. It counts from the next start. A file with the name of Lin09's own takes its place."""
+    path = "/etc/systemd/zram-generator.conf.d/lin09-zram.conf"
+    title = '# "Virtual Memory" in the Performance Options\n'
+    if size == "auto":
+        for name in (path, "/etc/systemd/zram-generator.conf"):
+            if read(name).startswith(title):
+                os.remove(name)
+    elif size == "none" or re.fullmatch(r"[1-9]\d{2,6}", size):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        write("/etc/systemd/zram-generator.conf", title)
+        write(path, title + ("" if size == "none" else f"[zram0]\nzram-size = {size}\ncompression-algorithm = zstd\n"))
+    else:
+        fail("This is not a size for the compressed memory.")
+
+
+def variables(*changes):
+    lines = read("/etc/environment").splitlines()
+    for change in changes:
+        name, given, value = change.partition("=")
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,99}", name) or re.search(r"[\x00-\x1f]", value):
+            fail("An environment variable can't have this name or value.")
+        lines = [line for line in lines if not re.match(rf"\s*(export\s+)?{name}\s*=", line)]
+        if given:
+            quoted = value.replace("\\", "\\\\").replace('"', '\\"')
+            lines.append(f'{name}="{quoted}"')
+    write("/etc/environment", "\n".join(lines) + ("\n" if lines else ""))
+
+
+def main():
+    commands = {
+        "time-server": (time_server, 1, 1), "time-sync": (time_sync, 1, 1), "boot-list": (boot_list, 0, 0), "boot-menu": (boot_menu, 2, 2),
+        "restart-after-failure": (restart_after_failure, 1, 1), "memory": (memory, 1, 1), "variables": (variables, 1, 500),
+    }
+    name, args = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
+    if name not in commands or not commands[name][1] <= len(args) <= commands[name][2]:
+        fail("lin09-settings-helper was started in the wrong way.")
+    os.umask(0o022)
+    commands[name][0](*args)
+
+
+if __name__ == "__main__":
+    main()

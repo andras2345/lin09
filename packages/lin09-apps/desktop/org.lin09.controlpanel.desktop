@@ -1,0 +1,46 @@
+[Desktop Entry]
+Type=Application
+Name=Control Panel
+GenericName=System Settings
+Comment=Change the settings of this computer
+Comment[hu]=A számítógép beállításainak módosítása
+Name[hu]=Vezérlőpult
+Exec=lin09-controlpanel %U
+Icon=org.lin09.controlpanel
+Categories=Qt;KDE;Settings;
+Keywords=settings;preferences;configuration;options;setup;beállítások;
+StartupNotify=true
+X-KDE-Shortcuts=Tools,Meta+I
+Actions=update;personalize;programs;access;system;
+
+[Desktop Action update]
+Name=Lin09 Update
+Name[hu]=Lin09 frissítés
+Icon=org.lin09.controlpanel
+Exec=lin09-controlpanel update
+
+[Desktop Action personalize]
+Name=Personalization
+Name[hu]=Testreszabás
+Icon=org.lin09.controlpanel
+Exec=lin09-controlpanel personalization
+
+[Desktop Action programs]
+Name=Programs and Features
+Name[hu]=Programok és szolgáltatások
+Icon=org.lin09.controlpanel
+Exec=lin09-controlpanel programs
+
+[Desktop Action access]
+Name=Ease of Access Center
+Name[hu]=Könnyített kezelés központja
+Icon=lin09-cat-access
+Exec=lin09-controlpanel access
+X-KDE-Shortcuts=Meta+U
+
+[Desktop Action system]
+Name=System
+Name[hu]=Rendszer
+Icon=computer
+Exec=lin09-controlpanel system
+X-KDE-Shortcuts=Meta+Pause

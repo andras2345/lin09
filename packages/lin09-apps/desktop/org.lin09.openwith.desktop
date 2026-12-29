@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Open with
+Comment=Chooses the program that opens a file
+Exec=lin09-openwith %U
+Icon=lin09-defaults
+NoDisplay=true
+StartupNotify=true

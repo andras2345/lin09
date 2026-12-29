@@ -1,0 +1,3 @@
+# Which accounts have no password, for the sign-in screen
+enable lin09-signin.service
+enable lin09-signin.path

@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Wine regedit
+Exec=wine regedit
+Icon=wine
+NoDisplay=true

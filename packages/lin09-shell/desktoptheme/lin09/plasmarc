@@ -1,0 +1,14 @@
+[Wallpaper]
+defaultWallpaperTheme=Lin09
+defaultFileSuffix=.png
+defaultWidth=1920
+defaultHeight=1080
+
+[ContrastEffect]
+enabled=false
+
+[BlurBehindEffect]
+enabled=true
+
+[AdaptiveTransparency]
+enabled=true

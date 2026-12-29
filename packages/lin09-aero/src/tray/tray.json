@@ -1,0 +1,11 @@
+{
+    "KPlugin": {
+        "Category": "Windows and Tasks",
+        "Description": "Signs of programs, sound, network and battery beside the clock",
+        "Icon": "lin09-taskbar",
+        "License": "GPL-2.0+",
+        "Name": "Notification Area"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-ContainmentType": "CustomEmbedded"
+}

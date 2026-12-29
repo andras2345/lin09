@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Getting Started
+Exec=lin09-controlpanel started?first
+Icon=org.lin09.welcome
+NoDisplay=true
+OnlyShowIn=KDE;
+X-KDE-autostart-phase=2
+X-KDE-autostart-condition=lin09-controlpanelrc:Started:Show:true

@@ -1,0 +1,12 @@
+{
+    "KPackageStructure": "KWin/WindowSwitcher",
+    "KPlugin": {
+        "Authors": [{"Name": "Lin09"}],
+        "Description": "All windows as a stack of cards in 3D",
+        "EnabledByDefault": true,
+        "Icon": "preferences-system-windows",
+        "Id": "lin09-flip3d",
+        "License": "GPL",
+        "Name": "Aero Flip 3D"
+    }
+}

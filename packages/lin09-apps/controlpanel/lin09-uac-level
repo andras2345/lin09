@@ -1,0 +1,10 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-2.0-or-later
+# lin09-uac-level 0|1|2|3
+# How often User Account Control asks: never, for programs without a dark desktop, for programs, always. Started by pkexec.
+[[ $1 == [0-3] && $(id -u) == 0 ]] || exit 1
+umask 022
+mkdir -p /etc/lin09
+echo "$1" > /etc/lin09/uac
+# The rules of polkit can't read files, so 05-lin09-uac.rules gets the number from a rule file of its own.
+echo "polkit.lin09Level = $1;" > /etc/polkit-1/rules.d/05-lin09-uac-level.rules

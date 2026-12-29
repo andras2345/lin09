@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+[Unit]
+Description=Changed passwords, for the sign-in screen
+
+[Path]
+PathChanged=/etc/shadow
+
+[Install]
+WantedBy=graphical.target

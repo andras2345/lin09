@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Help and Support
+GenericName=Help
+Comment=Finds answers about Lin09 and its programs.
+Exec=lin09-help
+Icon=org.lin09.help
+Categories=Qt;KDE;System;Documentation;X-Lin09-Maintenance;
+Keywords=help;support;manual;question;how;learn;
+StartupNotify=true

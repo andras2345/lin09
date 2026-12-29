@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=System Information
+Exec=kinfocenter
+Icon=lin09-systeminfo
+NoDisplay=true

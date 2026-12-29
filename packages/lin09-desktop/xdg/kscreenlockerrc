@@ -1,0 +1,11 @@
+[Greeter]
+WallpaperPlugin=org.kde.image
+
+[Greeter][Wallpaper][org.kde.image][General]
+Image=file:///usr/share/wallpapers/Lin09/
+PreviewImage=file:///usr/share/wallpapers/Lin09/
+
+# no clock and no media buttons over the lock screen
+[Greeter][LnF][General]
+alwaysShowClock=false
+showMediaControls=false

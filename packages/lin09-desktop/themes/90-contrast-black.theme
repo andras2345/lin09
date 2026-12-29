@@ -1,0 +1,11 @@
+[Theme]
+Name=High Contrast Black
+Group=Basic
+Wallpaper=
+Background=#000000
+Color=#3c006e
+Intensity=100
+Transparency=false
+ColorScheme=Lin09ContrastBlack
+Sounds=lin09
+Pointers=lin09-aero

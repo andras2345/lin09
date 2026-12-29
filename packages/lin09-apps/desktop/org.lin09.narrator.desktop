@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Narrator
+Comment=Read the screen aloud
+Exec=orca --replace
+Icon=lin09-narrator
+Categories=Utility;Accessibility;X-Lin09-EaseOfAccess;
+Keywords=screen reader;speech;blind;orca;
+StartupNotify=false

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Link
+Name=Computer
+Name[hu]=Számítógép
+Comment=Drives and devices of this computer
+Icon=computer
+URL=computer:/

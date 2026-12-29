@@ -1,0 +1,10 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+# The first start of an installed Lin09. Nobody can sign in before it is finished, so if the window ends too early
+# it opens again, and at last the questions come as plain text.
+for try in 1 2 3; do
+    /usr/libexec/lin09-kiosk /usr/libexec/lin09-firststart
+    [ -e /etc/lin09/firststart-done ] && exit
+    sleep 1
+done
+exec /usr/libexec/lin09-kiosk "lin09-commandprompt --quiet -e pkexec /usr/libexec/lin09-firststart-helper --ask"

@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [{"Name": "Lin09"}],
+        "Category": "Window Management",
+        "Description": "Puts sticky notes back where they were and keeps the Magnifier in front",
+        "EnabledByDefault": true,
+        "Icon": "org.lin09.stickynotes",
+        "Id": "lin09-windows",
+        "License": "GPL",
+        "Name": "Places of small windows"
+    },
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}

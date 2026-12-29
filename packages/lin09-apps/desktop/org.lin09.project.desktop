@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Connect to a Projector
+GenericName=Second Screen
+Comment=Chooses what a projector or a second screen shows
+Exec=lin09-mobilitycenter --project
+Icon=lin09-projector
+Categories=Qt;KDE;Utility;X-Lin09-Accessories;
+Keywords=projector;screen;display;monitor;duplicate;extend;
+StartupNotify=false
+X-KDE-Shortcuts=Display,Meta+P

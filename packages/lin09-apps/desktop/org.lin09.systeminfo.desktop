@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=System Information
+Name[hu]=Rendszerinformáció
+GenericName=System Information
+Comment=Shows details of all parts of this computer
+Exec=lin09-systeminfo
+Icon=lin09-systeminfo
+Categories=Qt;KDE;System;X-Lin09-SystemTools;
+Keywords=msinfo32;msinfo;hardware;processor;memory;graphics;driver;devices;specifications;
+StartupNotify=true

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Lin09</vendor>
+  <!-- The helper itself asks for the old password. -->
+  <action id="org.lin09.accounts.own-password">
+    <description>Change your own password</description>
+    <message>Do you want to change your password?</message>
+    <icon_name>lin09-cat-users</icon_name>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/lin09-accounts-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">own-password</annotate>
+  </action>
+  <action id="org.lin09.accounts.manage">
+    <description>Change the accounts of this computer</description>
+    <message>Do you want to allow the Control Panel to change user accounts?</message>
+    <icon_name>lin09-cat-users</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/lin09-accounts-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">manage</annotate>
+  </action>
+</policyconfig>

@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Minesweeper
+GenericName=Logic Game
+Comment=Uncover all tiles that hide no mine.
+Exec=lin09-minesweeper
+Icon=org.lin09.minesweeper
+Categories=Qt;KDE;Game;LogicGame;
+Keywords=mines;kmines;game;
+StartupNotify=true

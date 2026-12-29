@@ -1,0 +1,10 @@
+[Theme]
+Name=Lin09 Basic Dark
+Group=Basic
+Wallpaper=/usr/share/wallpapers/Lin09-Night
+Color=#3a4656
+Intensity=80
+Transparency=false
+ColorScheme=Lin09Dark
+Sounds=lin09
+Pointers=lin09-aero

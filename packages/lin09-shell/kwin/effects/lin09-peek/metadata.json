@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "KWin/Effect",
+    "KPlugin": {
+        "Authors": [{"Name": "Lin09"}],
+        "Category": "Peek",
+        "Description": "All windows turn into thin glass while the pointer rests on Show desktop",
+        "EnabledByDefault": true,
+        "Icon": "preferences-system-windows",
+        "Id": "lin09-peek",
+        "License": "GPL",
+        "Name": "Aero Peek at Desktop"
+    },
+    "X-Plasma-API": "javascript",
+    "X-KDE-Ordering": 60,
+    "X-KWin-Exclusive-Category": "peek-desktop"
+}

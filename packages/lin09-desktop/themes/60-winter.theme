@@ -1,0 +1,10 @@
+[Theme]
+Name=Winter
+Group=Aero
+Wallpaper=/usr/share/wallpapers/Lin09-Winter
+Color=#e6f0fa
+Intensity=34
+Transparency=true
+ColorScheme=Lin09
+Sounds=lin09
+Pointers=lin09-aero

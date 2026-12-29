@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{"Name": "Lin09"}],
+        "Category": "Windows and Tasks",
+        "Description": "Signs of programs, sound, network and battery beside the clock",
+        "EnabledByDefault": true,
+        "Icon": "lin09-taskbar",
+        "Id": "org.lin09.tray",
+        "License": "GPL-2.0+",
+        "Name": "Notification Area",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-ContainmentType": "CustomEmbedded"
+}

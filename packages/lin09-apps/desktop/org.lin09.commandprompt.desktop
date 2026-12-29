@@ -1,0 +1,19 @@
+[Desktop Entry]
+Type=Application
+Name=Command Prompt
+GenericName=Terminal
+Comment=Runs commands that you type.
+Exec=lin09-commandprompt
+Icon=org.lin09.commandprompt
+Categories=Qt;KDE;System;TerminalEmulator;X-Lin09-Accessories;
+Keywords=terminal;console;shell;cmd;command;prompt;bash;konsole;
+StartupNotify=true
+StartupWMClass=org.lin09.commandprompt
+X-TerminalArgExec=-e
+X-TerminalArgDir=--workdir
+Actions=admin;
+
+[Desktop Action admin]
+Name=Run as administrator
+Icon=lin09-shield
+Exec=lin09-commandprompt --admin

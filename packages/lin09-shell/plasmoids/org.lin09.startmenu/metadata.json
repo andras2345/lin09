@@ -1,0 +1,16 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{"Name": "Lin09"}],
+        "Category": "Application Launchers",
+        "Description": "Programs, folders and search",
+        "EnabledByDefault": true,
+        "Icon": "lin09-logo",
+        "Id": "org.lin09.startmenu",
+        "License": "GPL-2.0+",
+        "Name": "Start Menu",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-Provides": ["org.kde.plasma.launchermenu"]
+}

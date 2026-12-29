@@ -1,0 +1,280 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""Changes the accounts of this computer for the Control Panel, which starts it with pkexec.
+
+  lin09-accounts-helper own-password   gives the user who calls it a new password, for the old one
+  lin09-accounts-helper manage         all other changes, for administrators
+
+The request is one JSON object on the standard input, because passwords must not be on the command line. The answer
+is one too: {"done": true}, or {"problem": "..."} with a text for the person in front of the computer.
+"""
+
+import base64
+import contextlib
+import ctypes
+import grp
+import json
+import os
+import pwd
+import re
+import shutil
+import subprocess
+import sys
+import syslog
+import tempfile
+import time
+
+HINTS = "/var/lib/lin09/password-hints"
+SIGN_IN = "/etc/plasmalogin.conf"
+FOLDERS = ("DESKTOP", "DOCUMENTS", "DOWNLOAD", "MUSIC", "PICTURES", "VIDEOS")
+ENVIRONMENT = {"PATH": "/usr/sbin:/usr/bin", "LC_ALL": "C.UTF-8", "HOME": "/root"}
+
+
+class Problem(Exception):
+    """The text is meant for the person in front of the computer."""
+
+
+def run(*command, text=None):
+    """Runs a tool. The text can be a password, so only the command goes to the log."""
+    done = subprocess.run(command, input=text, stdin=subprocess.DEVNULL if text is None else None, stdout=subprocess.PIPE,
+                          stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", env=ENVIRONMENT, check=False)
+    if done.returncode != 0:
+        syslog.syslog(syslog.LOG_ERR, f"{command[0]} ended with {done.returncode}: {done.stdout.strip()[-1000:]}")
+        raise Problem(f"The program {command[0]} answered: {done.stdout.strip()[-300:]}")
+    return done.stdout
+
+
+def person(login):
+    """The account of a person. This program never touches those of the system."""
+    try:
+        user = pwd.getpwnam(login)
+    except KeyError:
+        raise Problem("This account does not exist any more.") from None
+    if not 1000 <= user.pw_uid < 60000:
+        raise Problem("This account belongs to the system.")
+    return user
+
+
+def administrators():
+    """The people who may change the system."""
+    wheel = grp.getgrnam("wheel")
+    return {user.pw_name for user in pwd.getpwall() if 1000 <= user.pw_uid < 60000 and (user.pw_name in wheel.gr_mem or user.pw_gid == wheel.gr_gid)}
+
+
+def clean_name(text):
+    name = " ".join(text.split())
+    if not name or len(name) > 60 or re.search(r"[:,=\x00-\x1f\x7f]", name):
+        raise Problem("The name has a character that can't be used.")
+    return name
+
+
+# Passwords
+
+def secret(login):
+    """The encrypted password; empty when the account has none."""
+    with open("/etc/shadow", encoding="utf-8") as file:
+        for line in file:
+            fields = line.split(":")
+            if fields[0] == login:
+                return fields[1]
+    raise Problem("The password of this account is kept somewhere else, for example by the network of a company. It can't be changed here.")
+
+
+def right(password, encrypted):
+    library = ctypes.CDLL("libcrypt.so.2")
+    library.crypt.restype = ctypes.c_char_p
+    answer = library.crypt(password.encode(), encrypted.encode())
+    return answer is not None and answer.decode() == encrypted
+
+
+def set_password(login, password, hint):
+    if re.search(r"[\x00-\x1f\x7f]", password):
+        raise Problem("The password has a character that can't be typed on the sign-in screen.")
+    if password:
+        run("chpasswd", text=f"{login}:{password}\n")
+    else:
+        run("passwd", "--delete", login)
+    file = os.path.join(HINTS, login)
+    if password and hint.strip():
+        os.makedirs(HINTS, mode=0o755, exist_ok=True)
+        with open(file, "w", encoding="utf-8") as out:
+            out.write(" ".join(hint.split())[:200] + "\n")
+        os.chmod(file, 0o644)
+    else:
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(file)
+    # The sign-in screen has to know who needs no password. It also looks by itself, a moment later.
+    subprocess.run(["systemctl", "start", "lin09-signin.service"], env=ENVIRONMENT, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                   stderr=subprocess.DEVNULL, check=False)
+
+
+def own_password(request):
+    login = person(pwd.getpwuid(int(os.environ["PKEXEC_UID"])).pw_name).pw_name
+    now = secret(login)
+    if now and not (now[0] not in "!*" and right(request["old"], now)):
+        time.sleep(2)  # nobody shall try many passwords in a short time
+        raise Problem("The current password is not correct.")
+    set_password(login, request["password"], request.get("hint", ""))
+
+
+# The changes of an administrator
+
+def create(request):
+    login, name = request["login"], clean_name(request["name"])
+    if not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", login):
+        raise Problem("This name can't be used. Choose another one.")
+    for table, find in ((pwd, pwd.getpwnam), (grp, grp.getgrnam)):
+        with contextlib.suppress(KeyError):
+            find(login)
+            raise Problem("There is an account with this name already." if table is pwd else "This name belongs to the system. Choose another one.")
+    run("useradd", "--create-home", "--user-group", "--comment", name, login)
+    try:
+        if request["administrator"]:
+            run("usermod", "--append", "--groups", "wheel", login)
+        set_password(login, "", "")
+    except Problem:
+        run("userdel", "--remove", login)
+        raise
+
+
+def rename(request):
+    run("usermod", "--comment", clean_name(request["name"]), person(request["login"]).pw_name)
+
+
+def change_type(request):
+    login = person(request["login"]).pw_name
+    if request["administrator"]:
+        run("usermod", "--append", "--groups", "wheel", login)
+    elif login in administrators():
+        if len(administrators()) == 1:
+            raise Problem("This is the only administrator of the computer. Make another account an administrator first.")
+        run("gpasswd", "--delete", login, "wheel")
+
+
+def password_of(request):
+    login = person(request["login"]).pw_name
+    secret(login)
+    set_password(login, request["password"], request.get("hint", ""))
+
+
+def folders(user):
+    """The folders Desktop, Documents and so on of an account, wherever they are."""
+    names = {}
+    with contextlib.suppress(OSError), open(os.path.join(user.pw_dir, ".config/user-dirs.dirs"), encoding="utf-8") as file:
+        for line in file:
+            if found := re.match(r'XDG_([A-Z]+)_DIR="\$HOME/([^"]+)"', line.strip()):
+                names[found[1]] = found[2].rstrip("/")
+    usual = {"DOWNLOAD": "Downloads"}
+    for key in FOLDERS:
+        path = os.path.join(user.pw_dir, names.get(key, usual.get(key, key.capitalize())))
+        if os.path.isdir(path) and not os.path.islink(path) and os.path.realpath(path) != os.path.realpath(user.pw_dir):
+            yield path
+
+
+def keep_files(user, to):
+    """Moves the files of an account into a folder on the desktop of the user who deletes it."""
+    receiver = person(pwd.getpwuid(int(os.environ["PKEXEC_UID"])).pw_name)
+    home = os.path.realpath(receiver.pw_dir)
+    to = os.path.realpath(to)
+    if to != home and not to.startswith(home + "/") or not os.path.isdir(to):
+        raise Problem("Your desktop was not found, so the files can't be kept there. Nothing was deleted.")
+    name = (user.pw_gecos.split(",")[0] or user.pw_name).replace("/", "-")
+    goal, number = os.path.join(to, name), 2
+    while os.path.lexists(goal):
+        goal, number = os.path.join(to, f"{name} ({number})"), number + 1
+    os.mkdir(goal, 0o700)
+    for folder in folders(user):
+        if os.listdir(folder):
+            shutil.move(folder, os.path.join(goal, os.path.basename(folder)))
+    run("chown", "--recursive", "--no-dereference", f"{receiver.pw_uid}:{receiver.pw_gid}", goal)
+
+
+def delete(request):
+    user = person(request["login"])
+    login = user.pw_name
+    if login in administrators() and len(administrators()) == 1:
+        raise Problem("This is the only administrator of the computer. Make another account an administrator first.")
+    state = subprocess.run(["loginctl", "show-user", login, "--property=State", "--value"], env=ENVIRONMENT, stdin=subprocess.DEVNULL,
+                           stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", check=False).stdout.strip()
+    if state in ("active", "online"):
+        raise Problem("Somebody is still logged on with this account. Log off there first.")
+    if state:  # the services of an account go on for some seconds after it has logged off
+        run("loginctl", "terminate-user", login)
+        time.sleep(2)
+    if request["keep"]:
+        keep_files(user, request["to"])
+    run("userdel", "--remove", login)
+    for path in (os.path.join(HINTS, login), f"/var/lib/AccountsService/users/{login}", f"/var/lib/AccountsService/icons/{login}"):
+        with contextlib.suppress(FileNotFoundError):
+            os.unlink(path)
+
+
+def picture(request):
+    """The accounts service keeps the picture for the sign-in screen, and the folder of the user has it for programs."""
+    user = person(request["login"])
+    data = base64.b64decode(request["picture"], validate=True)
+    if len(data) > 1 << 20 or not data.startswith(b"\x89PNG\r\n"):
+        raise Problem("The picture can't be used.")
+    with tempfile.NamedTemporaryFile(prefix="lin09-picture-", suffix=".png") as file:
+        file.write(data)
+        file.flush()
+        os.chmod(file.name, 0o644)
+        run("busctl", "call", "org.freedesktop.Accounts", f"/org/freedesktop/Accounts/User{user.pw_uid}", "org.freedesktop.Accounts.User", "SetIconFile", "s", file.name)
+        # with the rights of the user, because everything in that folder can be a link to somewhere else
+        subprocess.run(["cp", "--remove-destination", file.name, os.path.join(user.pw_dir, ".face.icon")], env=ENVIRONMENT, stdin=subprocess.DEVNULL,
+                       user=user.pw_uid, group=user.pw_gid, extra_groups=[], check=False)
+
+
+def automatic(request):
+    """Which account the computer opens by itself when it starts; none with an empty name."""
+    login = person(request["login"]).pw_name if request["login"] else ""
+    for key, value in (("User", login), ("Session", "plasma" if login else ""), ("Relogin", "true" if login and request.get("again") else "")):
+        run("kwriteconfig6", "--file", SIGN_IN, "--group", "Autologin", "--key", key, *([value] if value else ["--delete", ""]))
+    os.chmod(SIGN_IN, 0o644)
+
+
+def sign_in(request):
+    """The sign-in screen: who is signed in by itself, and the picture behind it. An empty picture is the one of Lin09."""
+    automatic(request)
+    if "picture" not in request:
+        return
+    key = ["kwriteconfig6", "--file", SIGN_IN, "--group", "Greeter", "--group", "Wallpaper", "--group", "org.kde.image", "--group", "General", "--key", "Image"]
+    if not request["picture"]:
+        run(*key, "--delete", "")
+    else:
+        data = base64.b64decode(request["picture"], validate=True)
+        if len(data) > 32 << 20 or not data.startswith(b"\xff\xd8\xff"):
+            raise Problem("The picture can't be used.")
+        service = pwd.getpwnam("plasmalogin")
+        folder = os.path.join(service.pw_dir, "wallpapers")
+        # a new name each time, or the screen would go on with the old picture; with the rights of the service, because the folder belongs to it
+        name = os.path.join(folder, f"lin09-{int(time.time())}.jpg")
+        rights = {"user": service.pw_uid, "group": service.pw_gid, "extra_groups": [], "env": ENVIRONMENT}
+        subprocess.run(["mkdir", "-p", folder], check=True, stdin=subprocess.DEVNULL, **rights)
+        subprocess.run(["find", folder, "-maxdepth", "1", "-name", "lin09-*.jpg", "-delete"], check=False, stdin=subprocess.DEVNULL, **rights)
+        subprocess.run(["dd", f"of={name}", "status=none"], check=True, input=data, **rights)
+        run(*key, "file://" + name)
+    os.chmod(SIGN_IN, 0o644)
+
+
+WORK = {"create": create, "rename": rename, "type": change_type, "password": password_of, "picture": picture, "delete": delete, "automatic": automatic, "signin": sign_in}
+
+
+def main():
+    os.umask(0o022)
+    syslog.openlog("lin09-accounts")
+    try:
+        request = json.loads(sys.stdin.read())
+        if sys.argv[1:] == ["own-password"]:
+            own_password(request)
+        elif sys.argv[1:] == ["manage"]:
+            WORK[request["do"]](request)
+        else:
+            sys.exit(__doc__)
+        print(json.dumps({"done": True}))
+    except Problem as problem:
+        print(json.dumps({"problem": str(problem)}))
+
+
+if __name__ == "__main__":
+    main()

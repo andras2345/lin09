@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Wine winhelp
+Exec=wine winhelp
+Icon=wine
+NoDisplay=true

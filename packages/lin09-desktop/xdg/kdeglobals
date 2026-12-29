@@ -1,0 +1,21 @@
+[General]
+ColorScheme=Lin09
+TerminalApplication=lin09-commandprompt
+TerminalService=org.lin09.commandprompt.desktop
+
+[Icons]
+Theme=lin09
+
+[KDE]
+DndBehavior=MoveIfSameDevice
+LookAndFeelPackage=org.lin09.desktop
+SingleClick=false
+widgetStyle=Lin09
+
+[KFileDialog Settings]
+Places Icons Auto-resize=false
+Places Icons Static Size=22
+
+[Sounds]
+Enable=true
+Theme=lin09

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Troubleshooting
+Comment=Finds and repairs common computer problems
+Exec=lin09-troubleshoot
+Icon=lin09-troubleshoot
+NoDisplay=true
+StartupNotify=true

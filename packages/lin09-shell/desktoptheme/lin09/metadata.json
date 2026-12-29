@@ -1,0 +1,18 @@
+{
+    "KPlugin": {
+        "Authors": [
+            {
+                "Name": "Lin09"
+            }
+        ],
+        "Category": "",
+        "Description": "Glass taskbar and popups",
+        "EnabledByDefault": true,
+        "Id": "lin09",
+        "License": "GPL",
+        "Name": "Lin09 Aero",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-API": "5.0"
+}

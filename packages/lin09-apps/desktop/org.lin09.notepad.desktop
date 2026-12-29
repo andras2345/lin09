@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Notepad
+GenericName=Text Editor
+Comment=Creates and edits text files using basic text formatting.
+Exec=lin09-notepad %F
+Icon=org.lin09.notepad
+Categories=Qt;KDE;Utility;TextEditor;X-Lin09-Accessories;
+Keywords=text;editor;note;txt;
+MimeType=text/plain;text/x-log;application/x-zerosize;
+StartupNotify=true
+Actions=new-window;
+
+[Desktop Action new-window]
+Name=New window
+Exec=lin09-notepad

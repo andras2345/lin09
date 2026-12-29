@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Install Lin09
+Comment=Put Lin09 on a drive of this computer
+Exec=/usr/bin/lin09-setup
+Icon=lin09-setup
+Terminal=false
+Categories=System;X-Lin09-Programs;
+Keywords=setup;install;installation;partition;drive;dual boot;
+StartupNotify=true

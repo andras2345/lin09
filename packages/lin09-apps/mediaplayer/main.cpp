@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Media Player: music, videos and playlists, in the manner of Windows Media Player 12
+#include "again.h"
 #include "mainwindow.h"
 #include <QDir>
 #include <QPointer>
 
 using namespace Lin09;
 
-int main(int argc, char **argv)
+static int program(int &argc, char **argv)
 {
     App app(argc, argv, {"mediaplayer", "Media Player", "Plays your music and videos.", true});
     QPointer<MainWindow> window = new MainWindow;
@@ -23,3 +24,5 @@ int main(int argc, char **argv)
     window->show();
     return app.exec();
 }
+
+int main(int argc, char **argv) { return runProgram(argc, argv, program); }

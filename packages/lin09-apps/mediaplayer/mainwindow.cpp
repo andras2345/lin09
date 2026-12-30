@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "mainwindow.h"
+#include "again.h"
+#include "codecs.h"
 #include "dialogs.h"
 #include "edit.h"
 #include "look.h"
@@ -19,6 +21,8 @@
 #include <QMimeData>
 #include <QPainter>
 #include <QPainterPath>
+#include <QPointer>
+#include <QProgressBar>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QStackedWidget>
@@ -232,7 +236,11 @@ MainWindow::MainWindow()
         m_time->setText(k->stopped() ? lengthText(int(k->duration() / 1000)) : lengthText(int(ms / 1000)));
     });
     connect(m_seek, &SeekBar::moved, k, &Player::seek);
-    connect(k, &Player::failed, this, [this](const QString &title, const QString &why) { error(this, App::self()->info().name, "\"" + title + "\" can't be played", why); }, Qt::QueuedConnection);
+    connect(k, &Player::failed, this, [this](const Track &t, const QString &why, bool format, bool skipped) {
+        m_failures.push_back({t, why, format, skipped});
+        if (m_failures.size() == 1)
+            explain();
+    }, Qt::QueuedConnection);
     startRemote(this);
     setFrame(true, true);
     setStartSize({980, 660});
@@ -335,7 +343,7 @@ void MainWindow::build()
         go(spotOf(t.key));
     });
     connect(m_list, &ListPane::menu, this, &MainWindow::listMenu);
-    connect(m_list, &ListPane::resume, this, &MainWindow::resume);
+    connect(m_list, &ListPane::resume, this, [this] { resume(); });
     m_list->offerLast(!App::config("LastList").readEntry("Files", QStringList()).isEmpty());
     // the buttons
     auto *bottom = new Strip(false);
@@ -947,12 +955,11 @@ void MainWindow::start(const QStringList &args, const QString &dir)
                 Player::self()->setShuffle(true);
             playNow(lib->tracks(Track::Music), mix ? -1 : 0);
         });
-    if (args.contains("--resume"))
-        return resume();
-    if (l.isEmpty())
-        return;
-    playNow(l, 0);
-    if (App::config("Player").readEntry("NowOnOpen", true) || l.first().kind == Track::Video)
+    if (args.contains("--resume")) // with a file: the list goes on with this one
+        resume(l.value(0).file);
+    else if (!l.isEmpty())
+        playNow(l, 0);
+    if (!l.isEmpty() && (App::config("Player").readEntry("NowOnOpen", true) || l.first().kind == Track::Video))
         showNow();
 }
 
@@ -970,12 +977,15 @@ void MainWindow::keepList()
     g.syncNow();
 }
 
-void MainWindow::resume()
+void MainWindow::resume(const QString &file)
 {
-    const auto g = App::config("LastList");
+    auto g = App::config("LastList");
     QList<Track> l;
-    int at = g.readEntry("At", 0);
-    const auto files = g.readEntry("Files", QStringList());
+    auto files = g.readEntry("Files", QStringList());
+    const bool gone = !file.isEmpty() && !files.contains(file); // somebody played something else since
+    if (gone)
+        files = {file};
+    int at = file.isEmpty() ? g.readEntry("At", 0) : files.indexOf(file);
     for (int i = 0; i < files.size(); ++i)
         if (!files[i].startsWith('/') || QFileInfo::exists(files[i]))
             l << Library::self()->track(files[i]);
@@ -983,9 +993,79 @@ void MainWindow::resume()
             --at;
     if (l.isEmpty())
         return;
-    Player::self()->restore(l, qBound(0, at, l.size() - 1), g.readEntry("Position", 0LL));
-    Player::self()->name = g.readEntry("Name");
+    Player::self()->restore(l, qBound(0, at, l.size() - 1), file.isEmpty() ? g.readEntry("Position", 0LL) : 0);
+    if (!gone)
+        Player::self()->name = g.readEntry("Name");
     Player::self()->play();
+    if (!App::config("Player").readEntry("KeepList", true)) // it was only kept for a new start
+        g.deleteGroup();
+}
+
+// ---------------------------------------------------------------- files that can't be played
+
+/// Takes the failures one after the other. The player skips such a file when there is a next one, and nobody has to hear of
+/// that, except when Lin09 can download what is missing.
+void MainWindow::explain()
+{
+    const auto f = m_failures.first();
+    const auto then = [this, f](const QString &codecs) {
+        if (!codecs.isEmpty()) {
+            offerCodecs(f.track, codecs);
+            m_failures.clear(); // a list with many such files gets one question
+            return;
+        }
+        if (!f.skipped)
+            error(this, App::self()->info().name, "\"" + f.track.title + "\" can't be played", f.why);
+        m_failures.removeFirst();
+        if (!m_failures.isEmpty())
+            explain();
+    };
+    if (!f.format || (f.skipped && m_offered))
+        return then({});
+    Codecs::needed(this, f.track.file, then);
+}
+
+void MainWindow::offerCodecs(const Track &t, const QString &codecs)
+{
+    if (m_downloads)
+        return;
+    m_offered = true;
+    const auto name = App::self()->info().name;
+    const auto again = [this, file = t.file] {
+        keepList();
+        startAgain({"--resume", file});
+        close();
+    };
+    const auto uses = QString("\"%1\" uses %2").arg(t.title.toHtmlEscaped(), codecs.toHtmlEscaped());
+    if (Codecs::there()) {
+        if (ask(this, name, "Media Player has to start again to play this file", uses + ". The codecs for it were downloaded while Media Player was open.", {"Start again", "Cancel"}) == 0)
+            again();
+        return;
+    }
+    if (ask(this, name, "More codecs are needed to play this file",
+            uses + ", and Lin09 has no codec for that yet. Do you want to download more codecs for videos and music?<br><br>" + Codecs::about(),
+            {"Download", "Cancel"}) != 0)
+        return;
+    QPointer<Dialog> wait = new Dialog(this, name);
+    wait->setAttribute(Qt::WA_DeleteOnClose);
+    wait->setInstruction("Downloading codecs...");
+    wait->body()->addWidget(label("This might take a few minutes. Then Media Player starts again and plays the file."));
+    auto *bar = new QProgressBar;
+    bar->setRange(0, 0);
+    bar->setTextVisible(false);
+    wait->body()->addWidget(bar);
+    wait->show();
+    m_downloads = true;
+    Codecs::turn(this, true, [this, wait, again, name, t, codecs](const QString &e) {
+        m_downloads = false;
+        const bool waits = wait; // somebody who closed the window may play something else now
+        if (wait)
+            wait->close();
+        if (!e.isEmpty() && e != cancelled)
+            error(this, name, "The codecs could not be downloaded", e.toHtmlEscaped());
+        else if (e.isEmpty())
+            waits ? again() : offerCodecs(t, codecs);
+    });
 }
 
 // ---------------------------------------------------------------- the two views

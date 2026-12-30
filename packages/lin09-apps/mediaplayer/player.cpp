@@ -57,11 +57,14 @@ Player::Player() : QObject(qApp), m_media(new QMediaPlayer(this)), m_out(new QAu
             : !QFileInfo::exists(t.file) ? QStringLiteral("The file is no longer there. It may have been moved or deleted.")
                                          : "The player doesn't know the format of this file, or the file is damaged." + (text.isEmpty() ? QString() : "<br><br>" + text.toHtmlEscaped());
         // go on with the next one, but not for ever
-        if (++m_errors < m_list.size() && canNext())
-            return QTimer::singleShot(0, this, &Player::ended);
-        m_errors = 0;
-        QTimer::singleShot(0, m_media, &QMediaPlayer::stop); // it would try again and again
-        Q_EMIT failed(t.title, why);
+        const bool goesOn = ++m_errors < m_list.size() && canNext();
+        if (goesOn) {
+            QTimer::singleShot(0, this, &Player::ended);
+        } else {
+            m_errors = 0;
+            QTimer::singleShot(0, m_media, &QMediaPlayer::stop); // it would try again and again
+        }
+        Q_EMIT failed(t, why, e == QMediaPlayer::FormatError, goesOn);
     });
 }
 

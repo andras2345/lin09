@@ -174,7 +174,6 @@ public:
         const auto check = [this] { m_ok->setEnabled(!m_box->currentText().trimmed().isEmpty()); };
         connect(m_box, &QComboBox::editTextChanged, this, check);
         check();
-        enterPresses(m_box, m_ok);
     }
 
 private:

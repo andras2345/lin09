@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Turn Lin09 features on or off: services, large programs that are downloaded first, and Lin09's own programs that somebody can do without
+#include "codecs.h"
 #include "firewall.h"
 #include "pages.h"
 #include "../updater/updater.h"
@@ -17,13 +18,17 @@ using namespace Lin09;
 
 namespace
 {
-const QString firmware = "firmware"; ///< in the place of a unit: a setting of Lin09 Update
+/// @p then gets what went wrong, or nothing
+using Then = std::function<void(const QString &error)>;
 
 struct Feature {
     QString group, name, text, unit;
     QStringList packages;
     QString there; ///< a program that is there when the packages are, or the file of a program of Lin09 for the Start menu
     QString service = {}; ///< other computers use it, so the firewall lets it through
+    /// In the place of a unit, for what is neither a service nor only a package
+    std::function<bool()> state = {};
+    std::function<void(QObject *context, bool on, Then then)> turn = {};
 
     bool ofLin09() const { return there.endsWith(".desktop"); }
     bool isThere() const
@@ -31,7 +36,7 @@ struct Feature {
         const auto at = [this](const char *folder) { return QFileInfo::exists(folder + there); };
         return there.isEmpty() || (ofLin09() ? at("/usr/share/applications/") : !findProgram(there).isEmpty() || at("/usr/sbin/") || at("/usr/bin/"));
     }
-    bool isOn() const { return isThere() && (unit.isEmpty() || (unit == firmware ? Updater::wantsFirmware() : Units::enabled(unit) || Units::state(unit) == "active")); }
+    bool isOn() const { return isThere() && (state ? state() : unit.isEmpty() || Units::enabled(unit) || Units::state(unit) == "active"); }
 };
 
 /// A program of Lin09, which has a package of its own. @p more: packages that only it and other optional programs need
@@ -40,7 +45,17 @@ Feature program(const QString &group, const QString &id, const QString &name, co
     return {group, name, text, {}, QStringList{"lin09-" + id} + more, "org.lin09." + id + ".desktop"};
 }
 
-const QList<Feature> &features()
+void lookForFirmware(QObject *context, bool on, Then then)
+{
+    runLater(context, "pkexec", {"/usr/libexec/lin09-settings-helper", "firmware", on ? "yes" : "no"}, [then](int code, const QString &out) {
+        // the page of Lin09 Update shows what it found before
+        if (auto *u = Updater::self(); !code && u->state() != Updater::Unknown)
+            u->check(false);
+        then(!code ? QString() : code == 126 || code == 127 || out.isEmpty() ? cancelled : out);
+    });
+}
+
+const QList<Feature> &features() // keep the texts short: about 50 characters fit beside the longest name
 {
     static const QString accessories = "Accessories", games = "Games", media = "Media Features", cards = "lin09-cardgames";
     static const QList<Feature> l{
@@ -55,19 +70,20 @@ const QList<Feature> &features()
         program(accessories, "wordpad", "WordPad", "Writes letters and other documents"),
         {{}, "Bluetooth", "Wireless headphones, mice, phones", "bluetooth.service", {}, {}},
         {{}, "Containers (Podman)", "For software developers", {}, {"podman"}, "podman"},
-        program({}, "gadgets", "Desktop gadgets", "Clock, weather and other small programs on the desktop", {"lin09-shell-gadgets"}),
+        program({}, "gadgets", "Desktop gadgets", "Clock, weather and other small programs", {"lin09-shell-gadgets"}),
         {{}, "File sharing (Samba)", "Lets Windows computers open folders that you share", "smb.service", {"samba"}, "smbd", "samba"},
-        {{}, "Firmware updates", "Lin09 Update also looks for a new BIOS and other firmware", firmware, {"fwupd"}, "fwupdmgr"},
+        {{}, "Firmware updates", "Lin09 Update also looks for new BIOS and firmware", {}, {"fwupd"}, "fwupdmgr", {}, &Updater::wantsFirmware, &lookForFirmware},
         program(games, "freecell", "FreeCell", "A card game that can almost always be won", {cards}),
         program(games, "minesweeper", "Minesweeper", "Find the mines without stepping on one"),
         program(games, "solitaire", "Solitaire", "The card game that everybody knows", {cards}),
         program(games, "spidersolitaire", "Spider Solitaire", "A card game with two decks", {cards}),
         program(media, "mediaplayer", "Media Player", "Plays music and videos"),
+        {media, "More codecs", "H.265 and other videos and music, from RPM Fusion", {}, {}, {}, {}, &Codecs::there, &Codecs::turn},
         program(media, "photoviewer", "Photo Viewer", "Shows, turns and prints pictures"),
         {{}, "Mobile broadband", "Modems and SIM cards", "ModemManager.service", {}, {}},
-        {{}, "Network discovery", "Finds printers, computers and shared folders on your network", "avahi-daemon.service", {}, {}, "mdns"},
+        {{}, "Network discovery", "Finds printers, computers and shared folders", "avahi-daemon.service", {}, {}, "mdns"},
         {{}, "Printing", "The print service (CUPS)", "cups.service", {}, {}},
-        {{}, "Secure Shell server", "Lets you sign in from another computer with a command line", "sshd.service", {"openssh-server"}, "sshd", "ssh"},
+        {{}, "Secure Shell server", "Lets other computers sign in with a command line", "sshd.service", {"openssh-server"}, "sshd", "ssh"},
         {{}, "Virtual machines", "Runs other operating systems in a window", {}, {"virt-manager"}, "virt-manager"},
         {{}, "Windows programs (Wine)", "Runs many programs that were made for Windows", {}, {"wine"}, "wine"},
     };
@@ -94,7 +110,6 @@ public:
                 g = new QTreeWidgetItem(m_tree, {f.group});
                 g->setFlags(g->flags() | Qt::ItemIsUserCheckable | Qt::ItemIsAutoTristate);
                 g->setIcon(0, icon("folder"));
-                g->setExpanded(show == "apps");
             }
             auto *i = g ? new QTreeWidgetItem(g) : new QTreeWidgetItem(m_tree);
             i->setText(0, f.name), i->setText(1, f.text);
@@ -102,14 +117,17 @@ public:
             const bool on = f.isOn();
             i->setCheckState(0, on ? Qt::Checked : Qt::Unchecked);
             m_rows.push_back({&f, i, on});
-            if (f.there == show) {
-                if (g)
-                    g->setExpanded(true);
+            if (f.there == show)
                 m_tree->setCurrentItem(i);
-                m_tree->scrollToItem(i, QAbstractItemView::PositionAtCenter);
-            }
         }
+        m_tree->expandAll(); // or the names in a folded group don't count for the width
         m_tree->resizeColumnToContents(0);
+        auto *shown = m_tree->currentItem();
+        for (auto *g : std::as_const(groups))
+            if (g)
+                g->setExpanded(show == "apps" || (shown && shown->parent() == g));
+        if (shown)
+            m_tree->scrollToItem(shown, QAbstractItemView::PositionAtCenter);
         body()->addWidget(m_tree, 1);
         m_wait = new QProgressBar;
         m_wait->setTextVisible(false);
@@ -226,29 +244,20 @@ private:
         m.setAutoStartService(false);
         QDBusConnection::sessionBus().call(m, QDBus::NoBlock);
     }
-    void lookForFirmware(bool on, std::function<void(const QString &)> then)
-    {
-        runLater(this, "pkexec", {"/usr/libexec/lin09-settings-helper", "firmware", on ? "yes" : "no"}, [then](int code, const QString &out) {
-            // the page of Lin09 Update shows what it found before
-            if (auto *u = Updater::self(); !code && u->state() != Updater::Unknown)
-                u->check(false);
-            then(!code ? QString() : code == 126 || code == 127 || out.isEmpty() ? cancelled : out);
-        });
-    }
-    /// A service, or programs of others
+    /// A service, programs of others, or a setting
     void turn(Row *row)
     {
         const auto &f = *row->feature;
         const bool on = row->wanted();
         const auto then = [this, row](const QString &e) { done({row}, e); };
         const auto unit = [this, &f, on, then](const QString &wrong) {
+            if (wrong.isEmpty() && f.turn)
+                return f.turn(this, on, then);
             if (!wrong.isEmpty() || f.unit.isEmpty())
                 return then(wrong);
-            if (f.unit == firmware)
-                return lookForFirmware(on, then);
             Units::set(this, f.unit, on, [this, &f, on, then](const QString &e) { !e.isEmpty() || f.service.isEmpty() ? then(e) : Firewall::letThrough(this, f.service, on, then); });
         };
-        if (on ? f.isThere() : !f.unit.isEmpty() || !f.isThere()) // nothing to download or to remove
+        if (on ? f.isThere() : f.turn || !f.unit.isEmpty() || !f.isThere()) // no packages to download or to remove here
             unit({});
         else if (on && f.there == "wine")
             Wine::install(this, progress({row}), then);

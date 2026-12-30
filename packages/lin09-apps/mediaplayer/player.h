@@ -65,7 +65,8 @@ Q_SIGNALS:
     void modeChanged(); ///< shuffle, repeat, rate
     void volumeChanged();
     void jumped(qint64 ms);
-    void failed(const QString &title, const QString &why);
+    /// A file can't be played. @p format: it was found, so its format is the reason. @p skipped: the player goes on with the next one
+    void failed(const Track &track, const QString &why, bool format, bool skipped);
 
 private:
     Player();

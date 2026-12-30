@@ -25,11 +25,19 @@ aero = updating || leaving;
 # desktop and before the sign-in screen, and nothing should jump there: the
 # desktop shows monitors of up to 1440 lines at 100 percent, as a rule, and
 # those with 2160 lines at about 200 percent.
+#
+# All monitors show the same picture: it is as large as the largest of them, and
+# the others show its middle.
 
 fun measure () {
   global.W = Window.GetWidth();
   global.H = Window.GetHeight();
-  local.lines = Math.Min(W, H);
+  global.BOTTOM = H;                        # the lower edge of the part that all monitors show
+  local.lines = 0;
+  for (local.i = 0; Window.GetWidth(i); i++) {
+    lines = Math.Max(lines, Math.Min(Window.GetWidth(i), Window.GetHeight(i)));
+    global.BOTTOM = Math.Min(BOTTOM, Window.GetY(i) + Window.GetHeight(i));
+  }
   if (aero) global.K = 1 + Math.Clamp((lines - 1440) / 720, 0, 2);
   else      global.K = Math.Max(1, lines / 1080);
   global.unit = 0.56 * K;
@@ -132,7 +140,7 @@ fun show_message (text) {
   if (aero) return;                         # it would only repeat what the screen says
   notice.text = text;
   notice.image = Image.Text(text, 0.78, 0.86, 0.96, 1, small, "center");
-  centre(notice.sprite, notice.image, H * 0.88, 60);
+  centre(notice.sprite, notice.image, BOTTOM - H * 0.12, 60);
   notice.sprite.SetOpacity(1);
 }
 fun hide_message (text) {
@@ -190,7 +198,7 @@ fun lay_out_aero () {
   back.image = back.image.Scale(Math.Int(back.image.GetWidth() * back.scale + 1), Math.Int(back.image.GetHeight() * back.scale + 1));
   centre(back.sprite, back.image, H / 2 - back.image.GetHeight() / 2, 1);
   wordmark.image = art("wordmark.png");
-  centre(wordmark.sprite, wordmark.image, H - 46 * K - wordmark.image.GetHeight(), 40);
+  centre(wordmark.sprite, wordmark.image, BOTTOM - 46 * K - wordmark.image.GetHeight(), 40);
   ring.image = art("ring.png");
   ring.size = ring.image.GetWidth();
   local.middle = H * 0.45 - 10 * K;
@@ -327,12 +335,17 @@ Plymouth.SetDisplayNormalFunction(ask_close);
 # its own mode only when the driver of the graphics card is there.
 
 fun lay_out () {
-  measure();
   if (aero) lay_out_aero(); else lay_out_start();
 }
 
 fun monitors_changed () {
-  if (Window.GetWidth() < 1 || Window.GetWidth() == W && Window.GetHeight() == H) return;
+  if (Window.GetWidth() < 1) return;
+  local.width = W;
+  local.height = H;
+  local.bottom = BOTTOM;
+  local.scale = K;
+  measure();
+  if (W == width && H == height && BOTTOM == bottom && K == scale) return;
   lay_out();
   if (notice.text != "") show_message(notice.text);
   if (ask.on) {
@@ -341,4 +354,5 @@ fun monitors_changed () {
   }
 }
 Plymouth.SetDisplayHotplugFunction(monitors_changed);
+measure();
 lay_out();

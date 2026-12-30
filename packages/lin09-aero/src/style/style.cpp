@@ -2,6 +2,7 @@
 #include "style.h"
 #include "fader.h"
 #include "look.h"
+#include "passwords.h"
 #include "shadow.h"
 #include <QAbstractItemView>
 #include <QAbstractScrollArea>
@@ -134,6 +135,10 @@ bool AeroStyle::eventFilter(QObject *o, QEvent *e)
     case QEvent::WindowDeactivate:
         if (auto *b = qobject_cast<QPushButton *>(o)) // the one that Enter presses glows only in the active window
             b->update();
+        break;
+    case QEvent::Show:
+        if (Passwords::here() && o->isWidgetType())
+            Passwords::dress(static_cast<QWidget *>(o));
         break;
     default:
         break;

@@ -68,11 +68,9 @@ LIN09UI bool canSaveTo(QWidget *parent, const QString &path);
 /// Where the windows "Open" and "Save As" begin: beside the open document, or in the usual folder
 LIN09UI QString folderFor(const QString &path, QStandardPaths::StandardLocation usual, bool toSave);
 LIN09UI void about(QWidget *parent);
-/// A list to type into. Its entries are only offers: Enter keeps what is typed.
+/// A list to type into. Its entries are only offers: Enter keeps what is typed, and presses the default button of the window.
 /// (With Qt's own completion Enter puts the first entry in place of a selected text.)
 LIN09UI void typeInto(QComboBox *box, bool suggestions = true);
-/// Lets Enter in the list of suggestions press `button` too. By itself this list keeps the key and only closes.
-LIN09UI void enterPresses(QComboBox *box, QPushButton *button);
 /// A new message with these files in the user's mail program, or word that there is none
 LIN09UI void sendMail(QWidget *parent, const QStringList &files, const QString &subject = {}, const QString &text = {});
 }

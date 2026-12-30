@@ -53,6 +53,21 @@ function watchHeight(window) {
         before = null;
     });
 }
+/// The passwords of network folders are asked for by a program of its own (kiod6), and KWin doesn't know which window waits for
+/// the answer. So the question stays in front of all windows, and keeps the keyboard when the waiting window opens after it.
+let question = null, asked = 0;
+function keepInFront(window) {
+    if (window.resourceClass === "org.kde.kiod6" && (window.normalWindow || window.dialog)) {
+        window.keepAbove = true;
+        question = window;
+        asked = Date.now();
+    } else if (question && window.normalWindow && Date.now() - asked < 5000)
+        workspace.activeWindow = question;
+}
+workspace.windowRemoved.connect(window => {
+    if (window === question)
+        question = null;
+});
 // after signing in, the first windows can be there before the taskbar
 const later = new QTimer();
 later.interval = 400;
@@ -66,6 +81,7 @@ workspace.windowAdded.connect(window => {
         fit(window);
     if (window.normalWindow)
         watchHeight(window);
+    keepInFront(window);
     if (window.resourceClass.startsWith("org.lin09.") && (window.normalWindow || window.dialog))
         window.frameGeometryChanged.connect(old => keepCorner(window, old));
     if (window.resourceClass === "org.lin09.magnifier" && window.caption === "Magnifier") {

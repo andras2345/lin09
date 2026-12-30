@@ -13,4 +13,6 @@ Double-click a picture to open it. The large button in the middle shows all pict
 | Ctrl + Period, Comma | Turn right, turn left |
 | Delete | Move to the Recycle Bin |
 
+The pictures of iPhones (HEIC) need more codecs. When you open one, Photo Viewer offers to download them. You can also use the check box **More codecs** under **Media Features** in [Lin09 Features](settings:features).
+
 A turned picture is saved like that, without a loss of quality in JPEG files. To draw on a picture or to cut it, click **Open**, **Paint**.

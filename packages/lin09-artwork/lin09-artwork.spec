@@ -1,6 +1,6 @@
 Name:           lin09-artwork
 Version:        1.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Lin09 pictures: logo, wallpapers and boot screen
 License:        GPL-2.0-or-later AND CC-BY-SA-4.0
 Source0:        %{name}-%{version}.tar.gz
@@ -155,6 +155,10 @@ fi
 %{_libexecdir}/lin09-start-file
 
 %changelog
+* Wed Dec 30 2026 Lin09 <lin09@localhost> - 1.0-3
+- With two monitors of different sizes, both show the Lin09 logo while Lin09 installs updates, restarts and shuts down
+- Part of KB1001005
+
 * Wed Dec 30 2026 Lin09 <lin09@localhost> - 1.0-2
 - The screens while Lin09 starts, installs updates, restarts and shuts down have the right size on every monitor. They were far too large from 1440 lines on
 - The new screens are used from the next start on, also without a new Linux

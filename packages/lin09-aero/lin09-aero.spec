@@ -2,7 +2,7 @@
 
 Name:           lin09-aero
 Version:        1.0
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        Glass for Lin09: window frames, buttons and the taskbar
 License:        GPL-2.0-or-later
 Source0:        %{name}-%{version}.tar.gz
@@ -89,6 +89,10 @@ Header files and the CMake description of Lin09's glass.
 %{_libdir}/cmake/lin09glass/
 
 %changelog
+* Wed Dec 30 2026 Lin09 <lin09@localhost> - 1.0-7
+- Network folders ask for the user name and the password in a window of Lin09. When they are wrong, Windows shares, SFTP and FTP ask again in the same window, and it says so
+- Part of KB1001005
+
 * Wed Dec 30 2026 Lin09 <lin09@localhost> - 1.0-6
 - Desktop, right click, Screen resolution: opens the page with the resolution. It opened the one for the size of text
 - Part of KB1001004

@@ -1,6 +1,6 @@
 Name:           lin09-apps
 Version:        1.0
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        Lin09's own programs
 License:        GPL-2.0-or-later
 Source0:        %{name}-%{version}.tar.gz
@@ -273,6 +273,7 @@ Draws pictures and changes photos.
 %package -n lin09-photoviewer
 Summary:        Photo Viewer
 Requires:       %{name}%{?_isa} = %{version}-%{release}
+Requires:       libheif-ffmpeg%{?_isa}
 Provides:       lin09-program = %{version}
 
 %description -n lin09-photoviewer
@@ -514,6 +515,13 @@ Writes letters and other documents, with fonts, colors and pictures.
 %{_datadir}/polkit-1/rules.d/lin09-setup.rules
 
 %changelog
+* Wed Dec 30 2026 Lin09 <lin09@localhost> - 1.0-7
+- Media Player: when a file needs a codec that Lin09 doesn't have, you can download more codecs, for example for H.265, Windows Media Video and Dolby Digital Plus. You can also turn them on under Media Features in Turn Lin09 features on or off
+- Photo Viewer offers the same download for the pictures of iPhones (HEIC)
+- Turn Lin09 features on or off: the list has enough room for all names
+- One Enter is enough when Lin09 suggests an entry for what you type in Map network drive, in the filter of Event Viewer and in Media Player
+- Part of KB1001005
+
 * Wed Dec 30 2026 Lin09 <lin09@localhost> - 1.0-6
 - Screen resolution in the right-click menu of the desktop, and Adjust screen resolution in the Control Panel, open the page with the resolution. They opened the one for the size of text
 - Preview in the Screen Lock Settings shows Lin09's lock screen

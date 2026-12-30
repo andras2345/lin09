@@ -259,6 +259,34 @@ void about(QWidget *parent)
     d.exec();
 }
 
+namespace
+{
+/// An open list of suggestions keeps the key Enter and only closes. This presses the default button of the window too.
+class EnterKey : public QObject
+{
+public:
+    explicit EnterKey(QComboBox *box) : QObject(box), m_box(box) { box->completer()->popup()->installEventFilter(this); }
+
+protected:
+    bool eventFilter(QObject *, QEvent *e) override
+    {
+        if (e->type() == QEvent::KeyPress)
+            if (const int key = static_cast<QKeyEvent *>(e)->key(); key == Qt::Key_Return || key == Qt::Key_Enter)
+                QTimer::singleShot(0, this, &EnterKey::press); // after the list has put the chosen line into the box
+        return false;
+    }
+
+private:
+    void press()
+    {
+        for (auto *b : m_box->window()->findChildren<QPushButton *>())
+            if (b->isDefault())
+                return b->click();
+    }
+    QComboBox *m_box;
+};
+}
+
 void typeInto(QComboBox *box, bool suggestions)
 {
     box->setEditable(true);
@@ -267,30 +295,8 @@ void typeInto(QComboBox *box, bool suggestions)
         return box->setCompleter(nullptr);
     box->completer()->setCompletionMode(QCompleter::PopupCompletion);
     box->completer()->setCaseSensitivity(Qt::CaseInsensitive);
+    new EnterKey(box);
 }
-
-namespace
-{
-class EnterKey : public QObject
-{
-public:
-    EnterKey(QObject *list, QPushButton *button) : QObject(button), m_button(button) { list->installEventFilter(this); }
-
-protected:
-    bool eventFilter(QObject *, QEvent *e) override
-    {
-        if (e->type() == QEvent::KeyPress)
-            if (const int key = static_cast<QKeyEvent *>(e)->key(); key == Qt::Key_Return || key == Qt::Key_Enter)
-                QTimer::singleShot(0, m_button, &QPushButton::click); // after the list has put the chosen line into the box
-        return false;
-    }
-
-private:
-    QPushButton *m_button;
-};
-}
-
-void enterPresses(QComboBox *box, QPushButton *button) { new EnterKey(box->completer()->popup(), button); }
 
 void sendMail(QWidget *parent, const QStringList &files, const QString &subject, const QString &text)
 {

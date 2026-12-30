@@ -1,6 +1,6 @@
 Name:           lin09-shell
 Version:        1.0
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        Taskbar, Start menu and window effects of Lin09
 License:        GPL-2.0-or-later
 Source0:        %{name}-%{version}.tar.gz
@@ -50,6 +50,10 @@ window that shows them.
 %{_datadir}/plasma/plasmoids/org.lin09.gadget.*/
 
 %changelog
+* Wed Dec 30 2026 Lin09 <lin09@localhost> - 1.0-7
+- Network folders: the question for the password stays in front of the other windows
+- Part of KB1001005
+
 * Wed Dec 30 2026 Lin09 <lin09@localhost> - 1.0-6
 - Speaker beside the clock, right click: Recording devices and Sounds open their own pages
 - Part of KB1001004

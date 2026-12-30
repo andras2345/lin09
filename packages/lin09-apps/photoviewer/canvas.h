@@ -27,6 +27,7 @@ public:
     void reloadIfChanged();
     void forget(const QString &file) { m_cache.remove(file); }
     QImage image() const { return m_busy ? QImage() : m_picture.levels.value(0); }
+    bool failed() const { return !m_busy && !m_file.isEmpty() && m_picture.levels.isEmpty(); }
     void fit();
     void actual() { aim(1, {}, false); }
     void turn(int degrees);

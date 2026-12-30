@@ -100,7 +100,9 @@ private:
     void updateBar();
     void keepAwake();
     void keepList();
-    void resume();
+    void resume(const QString &file = {}); ///< the list of last time, at its place or from this file on
+    void explain();
+    void offerCodecs(const Track &t, const QString &codecs);
     QList<Track> songs(const Spot &s) const;   ///< the songs of an album, artist, genre or playlist
     QList<Track> chosen() const;               ///< the selected ones
     Library::Playlist playlist(const QString &file) const;
@@ -148,6 +150,13 @@ private:
     uint m_cookie = 0;
     QSize m_librarySize;
     bool m_altAlone = false;
+    struct Failure {
+        Track track;
+        QString why;
+        bool format, skipped;
+    };
+    QList<Failure> m_failures; ///< files that can't be played, until they are explained
+    bool m_offered = false, m_downloads = false; ///< the codecs, since the start
 
     QAction *a_open, *a_address, *a_save, *a_new, *a_auto, *a_close, *a_library, *a_nowPlaying, *a_menuBar, *a_navPane, *a_listPane, *a_full, *a_refresh, *a_play, *a_stop, *a_previous, *a_next, *a_rewind, *a_forward, *a_shuffle, *a_repeat, *a_slow, *a_normal, *a_fast, *a_up, *a_down, *a_mute, *a_options, *a_info, *a_properties, *a_delete, *a_albums, *a_details, *a_fill;
     QActionGroup *m_visuals;

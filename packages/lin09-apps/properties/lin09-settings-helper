@@ -10,6 +10,7 @@
   lin09-settings-helper memory SIZE            compressed memory: "auto", "none" or a number of megabytes
   lin09-settings-helper variables NAME[=VALUE]...  environment variables for everybody; without a value one goes away
   lin09-settings-helper firmware yes|no        whether Lin09 Update looks for new firmware of the devices
+  lin09-settings-helper codecs yes|no          more codecs from RPM Fusion for Media Player and other programs
   lin09-settings-helper sources ID=WHAT...     sources of packages and, as "flatpak:NAME", of apps. WHAT is "on", "off", "add"
                                                for one of sources.json that is not here yet, the address of the only server to
                                                use, or "auto" for all servers of the source
@@ -177,23 +178,57 @@ def firmware(answer):
         run("systemctl", "disable", "--now", "fwupd-refresh.timer")
 
 
+def change(*command):
+    """Changes packages. When another program does that right now, this one waits for it."""
+    for attempt in range(40):
+        done = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", env=ENVIRONMENT, check=False)
+        if done.returncode == 0:
+            return
+        if attempt < 39 and re.search(r"transaction lock|Another .*transaction", done.stdout):
+            time.sleep(5)
+            continue
+        if re.search(r"(Curl|Librepo) error|Usable URL not found", done.stdout):
+            servers = re.findall(r"(?:Curl error|Status code).*? for https?://([^/\s:]+)", done.stdout)
+            fail(f"The download{' from ' + servers[-1] if servers else ''} did not work. Check the Internet connection and try again.")
+        said = [line.strip() for line in done.stdout.splitlines() if re.match(r"\s*(>>> |- |Problem|No match|Failed|Error|Cannot|.*needs? .* more space)", line, re.IGNORECASE)]
+        fail("\n".join(said[-6:]) or "The packages could not be changed.")
+
+
 def add_source(name):
     """Puts a source on the computer in the way that its maker wants. The sources and their addresses are in sources.json."""
     source = json.loads(read("/usr/share/lin09/sources.json") or "{}").get(name)
     if not source:
         fail("This source is not known.")
     if "file" in source:
-        run("dnf5", "config-manager", "addrepo", f"--from-repofile={source['file']}")
+        change("dnf5", "config-manager", "addrepo", f"--from-repofile={source['file']}")
         return
     version = re.search(r"^releasever = (\S+)", run("dnf5", "--dump-variables"), re.MULTILINE)[1]
-    run("rpm", "--import", source["key"].replace("$releasever", version))
-    run("dnf5", "-y", "install", "--disablerepo=*", "--setopt=localpkg_gpgcheck=1", source["package"].replace("$releasever", version))
+    change("rpm", "--import", source["key"].replace("$releasever", version))
+    change("dnf5", "-y", "install", "--disablerepo=*", "--setopt=localpkg_gpgcheck=1", source["package"].replace("$releasever", version))
+
+
+def known_sources():
+    listed = subprocess.run(["dnf5", "repo", "list", "--all", "--json"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=ENVIRONMENT, check=False)
+    return {repo["id"] for repo in json.loads(listed.stdout or b"[]")}
+
+
+def codecs(answer):
+    """This package stands beside the one from Fedora, and all programs take it first. Its source has to stay on, or there are no updates for it."""
+    package = "libavcodec-freeworld"
+    if answer not in ("yes", "no"):
+        fail("The answer has to be yes or no.")
+    if answer == "no":
+        change("dnf5", "-y", "remove", package)
+        return
+    if "rpmfusion-free" not in known_sources():
+        add_source("rpmfusion-free")
+    run("dnf5", "config-manager", "setopt", "rpmfusion-free.enabled=1", "rpmfusion-free-updates.enabled=1")
+    change("dnf5", "-y", "install", package)
 
 
 def sources(*changes):
     """dnf5 keeps these changes in a file of its own, so the files of the sources stay as they came."""
-    listed = subprocess.run(["dnf5", "repo", "list", "--all", "--json"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=ENVIRONMENT, check=False)
-    known = {repo["id"] for repo in json.loads(listed.stdout or b"[]")}
+    known = known_sources()
     put, drop, remotes = [], [], []
     for change in changes:
         name, _, what = change.partition("=")
@@ -223,7 +258,8 @@ def sources(*changes):
 def main():
     commands = {
         "time-server": (time_server, 1, 1), "time-sync": (time_sync, 1, 1), "boot-list": (boot_list, 0, 0), "boot-menu": (boot_menu, 2, 2),
-        "restart-after-failure": (restart_after_failure, 1, 1), "memory": (memory, 1, 1), "variables": (variables, 1, 500), "firmware": (firmware, 1, 1), "sources": (sources, 1, 500),
+        "restart-after-failure": (restart_after_failure, 1, 1), "memory": (memory, 1, 1), "variables": (variables, 1, 500), "firmware": (firmware, 1, 1), "codecs": (codecs, 1, 1),
+        "sources": (sources, 1, 500),
     }
     name, args = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
     if name not in commands or not commands[name][1] <= len(args) <= commands[name][2]:

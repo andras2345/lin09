@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Photo Viewer: one picture after another, in the manner of Windows Photo Viewer
+#include "again.h"
 #include "canvas.h"
+#include "codecs.h"
 #include "dialogs.h"
 #include "look.h"
 #include "slides.h"
@@ -21,14 +23,18 @@
 #include <QFileInfo>
 #include <QFileSystemWatcher>
 #include <QImageReader>
+#include <QLabel>
 #include <QMimeData>
 #include <QMimeDatabase>
 #include <QPainter>
 #include <QPointer>
 #include <QPrintDialog>
 #include <QPrinter>
+#include <QProgressBar>
+#include <QPushButton>
 #include <QSet>
 #include <QSlider>
+#include <QStackedWidget>
 #include <QStandardPaths>
 #include <QTimer>
 #include <QVBoxLayout>
@@ -46,7 +52,7 @@ static QStringList picturesIn(const QString &dir)
             s << QString::fromLatin1(f).toLower();
         for (const auto *no : {"pdf", "svgz", "ani", "cur"})
             s.remove(no);
-        return s << "svg" << "jpg";
+        return s << "svg" << "jpg" << "heic" << "heif"; // the last two are only supported with more codecs, and the viewer offers these
     }();
     QStringList l;
     for (const auto &i : QDir(dir).entryInfoList(QDir::Files | QDir::Readable))
@@ -139,10 +145,60 @@ protected:
     }
 };
 
+/// In the place of a picture that needs more codecs
+class Offer : public QWidget
+{
+public:
+    Offer()
+    {
+        setContextMenuPolicy(Qt::CustomContextMenu);
+        auto *column = new QWidget;
+        column->setMaximumWidth(460);
+        auto *v = new QVBoxLayout(column);
+        v->setSpacing(12);
+        m_title = label({}, 1.22, blue());
+        m_text = label({});
+        m_bar = new QProgressBar;
+        m_bar->setRange(0, 0);
+        m_bar->setTextVisible(false);
+        download = new QPushButton("Download");
+        download->setMinimumWidth(100);
+        v->addStretch(1);
+        for (auto *l : {m_title, m_text})
+            l->setAlignment(Qt::AlignCenter), v->addWidget(l);
+        v->addWidget(m_bar);
+        v->addWidget(download, 0, Qt::AlignHCenter);
+        v->addStretch(1);
+        auto *h = new QHBoxLayout(this);
+        h->addStretch(1), h->addWidget(column, 100), h->addStretch(1);
+        setWorks(false);
+    }
+    void setWorks(bool on)
+    {
+        m_title->setText(on ? "Downloading codecs..." : "More codecs are needed to show this picture");
+        m_text->setText(on ? QStringLiteral("This might take a few minutes. Then Photo Viewer starts again and shows the picture.")
+                           : "It is in the format HEIC, which iPhones use, and Lin09 has no codec for that yet. Do you want to download more codecs for pictures, videos and music?<br><br>" + Codecs::about());
+        m_bar->setVisible(on), download->setVisible(!on);
+    }
+    QPushButton *download;
+
+protected:
+    void paintEvent(QPaintEvent *) override
+    {
+        Look::dark = isDark(this);
+        QPainter(this).fillRect(rect(), c(0xeef3fa));
+    }
+
+private:
+    QLabel *m_title, *m_text;
+    QProgressBar *m_bar;
+};
+
 class Viewer : public Window
 {
 public:
-    Viewer()
+    /// @p again: the program has already begun anew to use more codecs
+    explicit Viewer(bool again) : m_again(again)
     {
         setAttribute(Qt::WA_DeleteOnClose);
         setAcceptDrops(true);
@@ -153,8 +209,10 @@ public:
         v->setSpacing(0);
         m_bar = new CommandBar;
         v->addWidget(m_bar);
-        m_canvas = new Canvas;
-        v->addWidget(m_canvas, 1);
+        m_pages = new QStackedWidget;
+        m_pages->addWidget(m_canvas = new Canvas);
+        m_pages->addWidget(m_offer = new Offer);
+        v->addWidget(m_pages, 1);
         auto *below = new Below;
         auto *h = new QHBoxLayout(below);
         h->setContentsMargins(0, 3, 0, 5);
@@ -178,8 +236,10 @@ public:
             m_controls->fit->setToolTip(f ? "Actual size (Ctrl+Alt+0)" : "Fit to window (Ctrl+0)");
         });
         connect(m_canvas, &Canvas::swiped, this, [this](int by) { step(by); });
-        connect(m_canvas, &Canvas::shown, this, [this] { refresh(); });
-        connect(m_canvas, &QWidget::customContextMenuRequested, this, [this](const QPoint &p) { menu(m_canvas->mapToGlobal(p)); });
+        connect(m_canvas, &Canvas::shown, this, [this] { refresh(), offerCodecs(); });
+        for (auto *w : {static_cast<QWidget *>(m_canvas), static_cast<QWidget *>(m_offer)})
+            connect(w, &QWidget::customContextMenuRequested, this, [this, w](const QPoint &p) { menu(w->mapToGlobal(p)); });
+        connect(m_offer->download, &QPushButton::clicked, this, [this] { getCodecs(); });
         connect(&m_watch, &QFileSystemWatcher::directoryChanged, this, [this] { m_later.start(); });
         m_later.setSingleShot(true), m_later.setInterval(400);
         connect(&m_later, &QTimer::timeout, this, [this] { look(); });
@@ -430,6 +490,29 @@ private:
         m_canvas->empty = m_dir.isEmpty() ? "" : "There are no pictures in this folder.";
     }
 
+    // ---- pictures that need more codecs
+
+    void offerCodecs()
+    {
+        const bool needs = m_canvas->failed() && !m_again && Codecs::neededForPicture(m_file);
+        if (needs && Codecs::there()) { // they came while this window was open
+            startAgain({"--again", m_file});
+            close();
+            return;
+        }
+        m_pages->setCurrentIndex(needs);
+    }
+    void getCodecs()
+    {
+        m_offer->setWorks(true);
+        Codecs::turn(this, true, [this](const QString &e) {
+            m_offer->setWorks(false);
+            if (!e.isEmpty() && e != cancelled)
+                error(this, App::self()->info().name, "The codecs could not be downloaded", e.toHtmlEscaped());
+            offerCodecs(); // or another picture is open now, and Photo Viewer starts again when it comes to the next one that needs them
+        });
+    }
+
     // ---- turning, copying, deleting
 
     void turn(int by)
@@ -484,7 +567,9 @@ private:
     }
 
     CommandBar *m_bar;
+    QStackedWidget *m_pages;
     Canvas *m_canvas;
+    Offer *m_offer;
     Controls *m_controls;
     QMenu *m_with;
     QStringList m_list;
@@ -492,10 +577,11 @@ private:
     QFileSystemWatcher m_watch;
     QTimer m_later;
     int m_turn = 0;
+    const bool m_again;
     QAction *a_open, *a_delete, *a_forever, *a_copyTo, *a_copy, *a_print, *a_mail, *a_wallpaper, *a_folder, *a_properties, *a_exit, *a_left, *a_right, *a_slides;
 };
 
-int main(int argc, char **argv)
+static int program(int &argc, char **argv)
 {
     App app(argc, argv, {"photoviewer", "Photo Viewer", "Shows your pictures.", false});
     const auto args = app.arguments().mid(1);
@@ -524,8 +610,10 @@ int main(int argc, char **argv)
         QObject::connect(s, &Slides::closed, &app, &QApplication::quit);
         return app.exec();
     }
-    auto *w = new Viewer;
+    auto *w = new Viewer(args.contains("--again"));
     w->open(first);
     w->show();
     return app.exec();
 }
+
+int main(int argc, char **argv) { return runProgram(argc, argv, program); }

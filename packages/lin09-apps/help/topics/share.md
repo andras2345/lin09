@@ -4,6 +4,8 @@
 
 Open [Network](<run:lin09-explorer network:/>). Computers that share something appear after a moment. If one is missing, type its name into the address bar, for example `\\OFFICE-PC` or `smb://office-pc`.
 
+If Lin09 asks for a password, type the user name and the password that you have on the other computer. With **Remember my credentials**, it doesn't ask again. [Credential Manager](settings:credentials) shows the passwords that it keeps.
+
 To keep a shared folder at hand, use **Map network drive** in the bar of [Computer](<run:lin09-explorer computer:/>).
 
 ## Share your own folder

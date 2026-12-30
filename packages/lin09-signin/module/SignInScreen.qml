@@ -18,6 +18,8 @@ FocusScope {
     property bool working: false               // the password is being checked
     property string problem                    // waits for OK
     property string remark                     // below the password
+    property string tip                        // below it, for as long as it is true
+    property bool live: true                   // false: it only shows what it looks like, and leaves the keys to others
     property bool failed: false                // the last password was wrong, so the hint shows
     property bool canSwitch: users.length > 1  // shows "Switch User"
     property var powerItems: []
@@ -53,7 +55,7 @@ FocusScope {
     }
     // the keys go to what is on the screen now
     function settle() {
-        if (menu.owner)
+        if (menu.owner || !live)
             return;
         const item = problem ? okButton : current < 0 ? list : other && !loginBox.text ? loginBox : passwordBox.visible ? passwordBox : arrow;
         item.forceActiveFocus();
@@ -190,7 +192,7 @@ FocusScope {
                     visible: text !== ""
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
-                    text: [hint ? "Password hint: " + hint : "", screen.remark].filter(line => line).join("\n")
+                    text: [hint ? "Password hint: " + hint : "", screen.remark, screen.tip].filter(line => line).join("\n")
                 }
                 Item { width: 1; height: 22; visible: switchButton.visible }
                 PushButton {

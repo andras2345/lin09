@@ -174,8 +174,9 @@ def rgba(rgb, alpha, *p):
 
 
 def boot():
-    """Two sizes: for screens with 1400 lines or more and for ordinary ones."""
-    for name, unit in (("large", 1.0), ("small", .56)):
+    """Two sizes: for monitors with 1080 lines, and twice as large. The script scales the large ones for all other sizes."""
+    for name, k in (("small", 1), ("large", 2)):
+        unit = .56 * k
         px = lambda n: int(round(n * unit / 2)) * 2
         for col, hexv in (("blue", "#3aa0ff"), ("green", "#5fdc3e"), ("orange", "#ffa42a")):
             n = px(230)
@@ -195,9 +196,9 @@ def boot():
                    f'<rect x="1.5" y="1.5" width="{w - 3}" height="{h - 3}" rx="{r}" fill="url(#e)" stroke="#6fa8dc" stroke-width="2"/>', f"0 0 {w} {h}"), w, h, "plymouth", name, "entry.png")
         n = px(26)
         render(svg('<circle cx="50" cy="50" r="30" fill="#1b2a44"/>'), n, n, "plymouth", name, "bullet.png")
-        # for updates and for shutting down
-        ring(px(68), "plymouth", name, "ring.png")
-        render(lockup("#ffffff"), px(520), px(130), "plymouth", name, "wordmark.png")
+        # for updates and for shutting down: as large as on the sign-in screen (Working.qml, Wordmark.qml)
+        ring(30 * k, "plymouth", name, "ring.png")
+        render(lockup("#ffffff"), 156 * k, 39 * k, "plymouth", name, "wordmark.png")
 
 
 # colours once around the ring, as in the busy pointer: the bright spot, light, deep turquoise, a shine at the far side
@@ -237,7 +238,7 @@ icons()
 ring(160, "signin", "ring.png")
 boot()
 installer()
-wallpaper(1280, 800, "plymouth", "background.png", dither=False)     # goes into every start file, so it is small
+wallpaper(1280, 853, "plymouth", "background.png", dither=False)     # goes into every start file, so it is small; 3:2 as on the sign-in screen
 wallpaper(3840, 2560, "wallpaper", "3840x2560.jpg")
 wallpaper(3840, 2160, "wallpaper", "3840x2160.jpg")
 im = Image.open(path("wallpaper", "3840x2560.jpg"))

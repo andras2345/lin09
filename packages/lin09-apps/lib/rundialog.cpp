@@ -8,20 +8,16 @@
 #include <KShell>
 #include <QCheckBox>
 #include <QComboBox>
-#include <QCompleter>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
-#include <QKeyEvent>
 #include <QLineEdit>
-#include <QListView>
 #include <QPointer>
 #include <QPushButton>
 #include <QRegularExpression>
-#include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -38,7 +34,7 @@ static QString known(const QString &name)
         {"stikynot", "lin09-stickynotes"}, {"mblctr", "lin09-mobilitycenter"}, {"sol", "lin09-solitaire"}, {"winmine", "lin09-minesweeper"}, {"winver", "lin09-help --about"},
         {"msinfo32", "lin09-systeminfo"}, {"dxdiag", "lin09-systeminfo"}, {"resmon", "lin09-resourcemonitor"}, {"perfmon", "lin09-resourcemonitor"}, {"services.msc", "lin09-taskmanager --services"},
         {"devmgmt.msc", "lin09-controlpanel devicemanager"}, {"diskmgmt.msc", "lin09-disks"}, {"compmgmt.msc", "lin09-controlpanel tools"}, {"cleanmgr", "lin09-cleanup"}, {"wiaacmgr", "lin09-scan"}, {"eventvwr", "lin09-events"},
-        {"eventvwr.msc", "lin09-events"}, {"wf.msc", "lin09-controlpanel firewall"}, {"firewall.cpl", "lin09-controlpanel firewall"}, {"appwiz.cpl", "lin09-controlpanel programs"}, {"desk.cpl", "lin09-controlpanel display"},
+        {"eventvwr.msc", "lin09-events"}, {"wf.msc", "lin09-controlpanel firewall"}, {"firewall.cpl", "lin09-controlpanel firewall"}, {"appwiz.cpl", "lin09-controlpanel programs"}, {"desk.cpl", "lin09-controlpanel display/1"},
         {"main.cpl", "lin09-controlpanel mouse"}, {"mmsys.cpl", "lin09-controlpanel sound"}, {"sndvol", "lin09-mixer"}, {"ncpa.cpl", "lin09-controlpanel connections"}, {"powercfg.cpl", "lin09-controlpanel power"}, {"sysdm.cpl", "lin09-properties system"},
         {"timedate.cpl", "lin09-controlpanel datetime"}, {"inetcpl.cpl", "lin09-controlpanel internet"}, {"intl.cpl", "lin09-controlpanel region"}, {"hdwwiz.cpl", "lin09-controlpanel devicemanager"}, {"joy.cpl", "lin09-controlpanel game"},
         {"wscui.cpl", "lin09-controlpanel actioncenter"}, {"lusrmgr.msc", "lin09-controlpanel users/1"}, {"netplwiz", "lin09-controlpanel users/1"}, {"wuapp", "lin09-controlpanel update"}, {"fonts", "lin09-controlpanel fonts"},
@@ -178,17 +174,7 @@ public:
         const auto check = [this] { m_ok->setEnabled(!m_box->currentText().trimmed().isEmpty()); };
         connect(m_box, &QComboBox::editTextChanged, this, check);
         check();
-        m_box->completer()->popup()->installEventFilter(this);
-    }
-
-protected:
-    /// The list of suggestions keeps the Enter key for itself and only closes. Here it also opens what was typed or chosen.
-    bool eventFilter(QObject *o, QEvent *e) override
-    {
-        const int key = e->type() == QEvent::KeyPress ? static_cast<QKeyEvent *>(e)->key() : 0;
-        if ((key == Qt::Key_Return || key == Qt::Key_Enter) && o == m_box->completer()->popup())
-            QTimer::singleShot(0, m_ok, &QPushButton::click);
-        return Dialog::eventFilter(o, e);
+        enterPresses(m_box, m_ok);
     }
 
 private:

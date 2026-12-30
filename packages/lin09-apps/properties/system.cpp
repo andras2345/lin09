@@ -427,7 +427,7 @@ static void remotePage(PropertySheet *d)
     b->addLayout(h);
     auto users = std::make_shared<QStringList>(k.get("Users", QStringList()));
     auto passwords = std::make_shared<QHash<QString, QString>>();
-    auto *help = new Link("Help me choose", nullptr, [] { QProcess::startDetached("lin09-help", {"remotedesktop"}); });
+    auto *help = new Link("Help me choose", nullptr, [] { Lin09::help("remotedesktop"); });
     help->wrap = false;
     auto *select = PropertySheet::button("&Select Users...", [=] {
         const auto old = *users;

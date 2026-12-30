@@ -3,7 +3,7 @@
 #include <KDBusService>
 #include <KIconTheme>
 #include <KSharedConfig>
-#include <KWindowSystem>
+#include <KWaylandExtras>
 #include <QDateTime>
 #include <QDir>
 #include <QLocale>
@@ -13,6 +13,7 @@
 #include <QStandardPaths>
 #include <QUrl>
 #include <QWidget>
+#include <wayland-client.h>
 
 namespace Lin09
 {
@@ -103,6 +104,18 @@ QFont big(qreal factor, bool bold)
 
 QString findProgram(const QString &name) { return QStandardPaths::findExecutable(name); }
 
+/// The right to bring a window to the front, for the program that is started next: its window may be open already, behind
+/// others. KWin gives this right only to the window in use. Without it the program's button in the taskbar flashes instead.
+static QString rightToFront()
+{
+    auto *wayland = qGuiApp->nativeInterface<QNativeInterface::QWaylandApplication>();
+    if (!wayland || !qGuiApp->focusWindow())
+        return {};
+    const auto token = KWaylandExtras::xdgActivationToken(qGuiApp->focusWindow(), QString());
+    wl_display_roundtrip(wayland->display()); // some programs end right after run(): so wait for the answer here
+    return token.isResultReadyAt(0) ? token.result() : QString();
+}
+
 bool run(const QString &program, const QStringList &args)
 {
     QProcess p;
@@ -112,6 +125,11 @@ bool run(const QString &program, const QStringList &args)
     } else {
         p.setProgram(program);
         p.setArguments(args);
+        if (const auto right = rightToFront(); !right.isEmpty()) {
+            auto e = QProcessEnvironment::systemEnvironment();
+            e.insert("XDG_ACTIVATION_TOKEN", right);
+            p.setProcessEnvironment(e);
+        }
     }
     p.setWorkingDirectory(QDir::homePath());
     p.setStandardOutputFile(QProcess::nullDevice());

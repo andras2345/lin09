@@ -4,28 +4,52 @@
 # Three lights circle in and join into the three leaves of the logo. The logo
 # then glows slowly until the system is ready. The same script asks for the
 # password of an encrypted drive. When Lin09 installs updates, restarts or shuts
-# down, the screen has the wallpaper, a turning ring and a line of text instead.
+# down, the screen looks like the sign-in screen instead: the wallpaper, a
+# turning ring and a line of text.
 
 RATE = 30;                                  # frames per second
 Plymouth.SetRefreshRate(RATE);
 Window.SetBackgroundTopColor(0, 0, 0);
 Window.SetBackgroundBottomColor(0, 0, 0);
 
-W = Window.GetWidth();
-H = Window.GetHeight();
 mode = Plymouth.GetMode();
-
-# Screens with many dots per inch get larger pictures.
-if (H >= 1400) { art = "large/"; unit = 1.00; big = "Sans 34"; small = "Sans 24"; }
-else           { art = "small/"; unit = 0.56; big = "Sans 19"; small = "Sans 13"; }
-
 updating = 0;
 if (mode == "updates" || mode == "system-upgrade" || mode == "firmware-upgrade") updating = 1;
 leaving = 0;
 if (mode == "shutdown" || mode == "reboot") leaving = 1;
 aero = updating || leaving;
 
-# ---- helpers -------------------------------------------------------------
+# ---- sizes -----------------------------------------------------------------
+# All measures are for a monitor with 1080 lines, times K. The start screen
+# fills every monitor in the same way. The aero screens come right after the
+# desktop and before the sign-in screen, and nothing should jump there: the
+# desktop shows monitors of up to 1440 lines at 100 percent, as a rule, and
+# those with 2160 lines at about 200 percent.
+
+fun measure () {
+  global.W = Window.GetWidth();
+  global.H = Window.GetHeight();
+  local.lines = Math.Min(W, H);
+  if (aero) global.K = 1 + Math.Clamp((lines - 1440) / 720, 0, 2);
+  else      global.K = Math.Max(1, lines / 1080);
+  global.unit = 0.56 * K;
+  global.big = "Sans " + Math.Int(19 * K + 0.5);
+  global.small = "Sans " + Math.Int(13 * K + 0.5);
+  global.CX = Math.Int(W / 2);              # the point the leaves turn around
+  global.CY = Math.Int(H * 0.42);
+  global.CAPTION_Y = CY + 400 * unit;
+}
+
+# The pictures are there for K = 1 and for K = 2. For all other sizes the large
+# ones are scaled.
+fun art (name) {
+  if (K == 1) return Image("small/" + name);
+  local.image = Image("large/" + name);
+  if (K == 2) return image;
+  return image.Scale(Math.Int(image.GetWidth() * K / 2 + 0.5), Math.Int(image.GetHeight() * K / 2 + 0.5));
+}
+
+# ---- helpers ---------------------------------------------------------------
 
 fun ramp (from, to, t) {                    # 0 before "from", 1 after "to", soft in between
   local.x = (t - from) / (to - from);
@@ -34,53 +58,62 @@ fun ramp (from, to, t) {                    # 0 before "from", 1 after "to", sof
   return x * x * (3 - 2 * x);
 }
 
-fun centred (image, y, z) {
-  local.s = Sprite(image);
-  s.SetPosition(Math.Int(W / 2 - image.GetWidth() / 2), Math.Int(y), z);
-  return s;
+fun centre (sprite, image, y, z) {
+  sprite.SetImage(image);
+  sprite.SetPosition(Math.Int(W / 2 - image.GetWidth() / 2), Math.Int(y), z);
 }
 
-# ---- the logo --------------------------------------------------------------
+# ---- the start: the logo ---------------------------------------------------
 
-logo.image = Image(art + "logo.png");
-logo.size = logo.image.GetWidth();
-CX = Math.Int(W / 2);                       # the point the leaves turn around
-CY = Math.Int(H * 0.42);
-logo.sprite = Sprite(logo.image);
-logo.sprite.SetPosition(Math.Int(CX - logo.size * 0.6054), Math.Int(CY - logo.size * 0.4728), 20);
-logo.sprite.SetOpacity(0);
+caption_text = "Starting Lin09";
+if (mode == "system-reset") caption_text = "Resetting this device";
 
-glow.image = Image(art + "glow.png");
-glow.sprite = Sprite(glow.image);
-glow.sprite.SetPosition(Math.Int(CX - glow.image.GetWidth() / 2 - logo.size * 0.05),
-                        Math.Int(CY - glow.image.GetHeight() / 2), 10);
-glow.sprite.SetOpacity(0);
-
-# ---- the three lights ------------------------------------------------------
+# ---- the start: three lights -------------------------------------------------
 # Each light ends in the middle of its own leaf. Fainter copies follow it
 # closely, which makes a short tail.
 
 LIGHTS = 3;
 TAIL = 7;
-light[0].image = Image(art + "orb-blue.png");
-light[1].image = Image(art + "orb-green.png");
-light[2].image = Image(art + "orb-orange.png");
+JOIN = 2.7;                                 # seconds until they meet
 strength[0] = 1.0; strength[1] = 0.34; strength[2] = 0.26; strength[3] = 0.19;
 strength[4] = 0.13; strength[5] = 0.08; strength[6] = 0.04;
+colour[0] = "blue"; colour[1] = "green"; colour[2] = "orange";
 
-for (i = 0; i < LIGHTS; i++) {
-  light[i].angle = Math.Pi * (-62.5 + 120 * i) / 180;
-  light[i].half = light[i].image.GetWidth() / 2;
-  for (j = 0; !aero && j < TAIL; j++) {
-    light[i].sprite[j] = Sprite(light[i].image);
-    light[i].sprite[j].SetOpacity(0);
-    light[i].sprite[j].SetZ(30 - j);
+if (!aero) {
+  logo.sprite = Sprite();
+  logo.sprite.SetOpacity(0);
+  glow.sprite = Sprite();
+  glow.sprite.SetOpacity(0);
+  caption.sprite = Sprite();
+  caption.sprite.SetOpacity(0);
+  for (i = 0; i < LIGHTS; i++) {
+    light[i].angle = Math.Pi * (-62.5 + 120 * i) / 180;
+    for (j = 0; j < TAIL; j++) {
+      light[i].sprite[j] = Sprite();
+      light[i].sprite[j].SetOpacity(0);
+      light[i].sprite[j].SetZ(30 - j);
+    }
   }
 }
 
-LEAF = logo.size * 0.306;                   # from the turning point to the middle of a leaf
-FAR = 520 * unit;                           # where the lights come from
-JOIN = 2.7;                                 # seconds until they meet
+fun lay_out_start () {
+  logo.image = art("logo.png");
+  logo.size = logo.image.GetWidth();
+  logo.sprite.SetImage(logo.image);
+  logo.sprite.SetPosition(Math.Int(CX - logo.size * 0.6054), Math.Int(CY - logo.size * 0.4728), 20);
+  glow.image = art("glow.png");
+  glow.sprite.SetImage(glow.image);
+  glow.sprite.SetPosition(Math.Int(CX - glow.image.GetWidth() / 2 - logo.size * 0.05), Math.Int(CY - glow.image.GetHeight() / 2), 10);
+  caption.image = Image.Text(caption_text, 1, 1, 1, 1, big);
+  centre(caption.sprite, caption.image, CAPTION_Y, 40);
+  for (local.i = 0; i < LIGHTS; i++) {
+    light[i].image = art("orb-" + colour[i] + ".png");
+    light[i].half = light[i].image.GetWidth() / 2;
+    for (local.j = 0; j < TAIL; j++) light[i].sprite[j].SetImage(light[i].image);
+  }
+  global.LEAF = logo.size * 0.306;          # from the turning point to the middle of a leaf
+  global.FAR = 520 * unit;                  # where the lights come from
+}
 
 fun place_light (i, j, t) {
   local.p = ramp(0.2, JOIN, t);
@@ -91,94 +124,107 @@ fun place_light (i, j, t) {
   light[i].sprite[j].SetY(Math.Int(CY + r * Math.Sin(a) - light[i].half));
 }
 
-# ---- text ------------------------------------------------------------------
+# ---- messages from the system ------------------------------------------------
 
-caption_text = "Starting Lin09";
-if (mode == "system-reset")     caption_text = "Resetting this device";
-
-caption.image = Image.Text(caption_text, 1, 1, 1, 1, big);
-CAPTION_Y = CY + 400 * unit;
-caption.sprite = centred(caption.image, CAPTION_Y, 40);
-caption.sprite.SetOpacity(0);
-
-notice.sprite = Sprite();                   # messages from the system
+notice.sprite = Sprite();
+notice.text = "";
 fun show_message (text) {
-  if (aero) return;                         # updates, restart and shutdown: it would only repeat what the screen says
+  if (aero) return;                         # it would only repeat what the screen says
+  notice.text = text;
   notice.image = Image.Text(text, 0.78, 0.86, 0.96, 1, small, "center");
-  notice.sprite.SetImage(notice.image);
-  notice.sprite.SetPosition(Math.Int(W / 2 - notice.image.GetWidth() / 2), Math.Int(H * 0.88), 60);
+  centre(notice.sprite, notice.image, H * 0.88, 60);
   notice.sprite.SetOpacity(1);
 }
-fun hide_message (text) { notice.sprite.SetOpacity(0); }
+fun hide_message (text) {
+  notice.text = "";
+  notice.sprite.SetOpacity(0);
+}
 Plymouth.SetDisplayMessageFunction(show_message);
 Plymouth.SetHideMessageFunction(hide_message);
 
-# ---- updates, restart and shutdown ------------------------------------------
+# ---- updates, restart and shutdown -------------------------------------------
+# The same measures as in Working.qml, Wordmark.qml and SignInScreen.qml of the
+# sign-in screen.
 
 if (aero) {
-  back.image = Image("background.png");
-  back.scale = Math.Max(W / back.image.GetWidth(), H / back.image.GetHeight());
-  back.image = back.image.Scale(Math.Int(back.image.GetWidth() * back.scale + 1), Math.Int(back.image.GetHeight() * back.scale + 1));
-  back.sprite = centred(back.image, H / 2 - back.image.GetHeight() / 2, 1);
-  wordmark.image = Image(art + "wordmark.png");
-  wordmark.sprite = centred(wordmark.image, H * 0.93 - wordmark.image.GetHeight(), 40);
-  ring.image = Image(art + "ring.png");
-  ring.sprite = Sprite(ring.image);
-  caption.sprite.SetOpacity(0);
-  LINE = Image.Text("Lin09", 1, 1, 1, 1, big).GetHeight() * 1.3;    # from one line of text to the next
-
-  # one line of white text with a soft shadow
-  fun write_line (n, text, y) {
-    global.line[n].image = Image.Text(text, 1, 1, 1, 1, big);
-    global.line[n].shade_image = Image.Text(text, 0, 0.1, 0.3, 0.55, big);
-    if (!line[n].sprite) {
-      global.line[n].shade = Sprite();
-      global.line[n].sprite = Sprite();
-    }
-    local.x = Math.Int(W / 2 - line[n].image.GetWidth() / 2);
-    line[n].shade.SetImage(line[n].shade_image);
-    line[n].shade.SetPosition(x + 1, Math.Int(y) + 2, 40);
-    line[n].sprite.SetImage(line[n].image);
-    line[n].sprite.SetPosition(x, Math.Int(y), 41);
-  }
-
-  MIDDLE = Math.Int(H * 0.44);
+  back.sprite = Sprite();
+  wordmark.sprite = Sprite();
+  ring.sprite = Sprite();
+  LINES = 1;                                # lines of text
   if (updating) {
+    LINES = 2;
     # The package service counts to 100 twice: while it gets ready, and while it installs. The first round has no number.
     ready = 0;
     if (mode != "updates") ready = 1;
+    shown = 0;
     working = "Installing updates: ";
     if (mode == "system-upgrade") working = "Upgrading Lin09: ";
     if (mode == "firmware-upgrade") working = "Installing new firmware: ";
-    write_line(0, "Please do not power off or unplug your machine.", MIDDLE - LINE);
-    if (ready) write_line(1, working + "0% complete", MIDDLE); else write_line(1, "Preparing to install updates", MIDDLE);
-    shown = 0;
-    fun system_update (progress) {
-      local.percent = Math.Int(Math.Clamp(progress, 0, 100));
-      if (!ready && percent < shown) global.ready = 1;
-      else if (percent <= shown) return;    # never backwards
-      if (ready) write_line(1, working + percent + "% complete", MIDDLE);
-      global.shown = percent;
-    }
-    Plymouth.SetSystemUpdateFunction(system_update);
+    line[0].text = "Please do not power off or unplug your machine.";
+    if (ready) line[1].text = working + "0% complete"; else line[1].text = "Preparing to install updates";
   } else {
-    if (mode == "reboot") write_line(0, "Restarting...", MIDDLE - LINE / 2); else write_line(0, "Shutting down...", MIDDLE - LINE / 2);
+    if (mode == "reboot") line[0].text = "Restarting..."; else line[0].text = "Shutting down...";
   }
-  ring.x = Math.Int(W / 2 - line[0].image.GetWidth() / 2 - ring.image.GetWidth() * 1.5);
-  ring.y = Math.Int(MIDDLE + line[0].image.GetHeight() / 2 - LINE / 2 - ring.image.GetHeight() / 2);
-  ring.sprite.SetPosition(ring.x, ring.y, 41);
+  for (i = 0; i < LINES; i++) {
+    line[i].shade = Sprite();
+    line[i].sprite = Sprite();
+  }
 }
 
-# ---- the animation ---------------------------------------------------------
+# one line of white text with a soft shadow
+fun write_line (n) {
+  line[n].image = Image.Text(line[n].text, 1, 1, 1, 1, big);
+  line[n].shade_image = Image.Text(line[n].text, 0, 0.1, 0.3, 0.55, big);
+  local.x = Math.Int(W / 2 - line[n].image.GetWidth() / 2);
+  if (!updating) x = Math.Int(W / 2 - (ring.size + 14 * K + line[n].image.GetWidth()) / 2 + ring.size + 14 * K);
+  line[n].x = x;
+  line[n].shade.SetImage(line[n].shade_image);
+  line[n].shade.SetPosition(Math.Int(x + K), Math.Int(line[n].y + 2 * K), 40);
+  line[n].sprite.SetImage(line[n].image);
+  line[n].sprite.SetPosition(x, line[n].y, 41);
+}
+
+fun lay_out_aero () {
+  back.image = Image("background.png");
+  back.scale = Math.Max(W / back.image.GetWidth(), H / back.image.GetHeight());
+  back.image = back.image.Scale(Math.Int(back.image.GetWidth() * back.scale + 1), Math.Int(back.image.GetHeight() * back.scale + 1));
+  centre(back.sprite, back.image, H / 2 - back.image.GetHeight() / 2, 1);
+  wordmark.image = art("wordmark.png");
+  centre(wordmark.sprite, wordmark.image, H - 46 * K - wordmark.image.GetHeight(), 40);
+  ring.image = art("ring.png");
+  ring.size = ring.image.GetWidth();
+  local.middle = H * 0.45 - 10 * K;
+  local.height = Image.Text("Lin09", 1, 1, 1, 1, big).GetHeight();
+  for (local.i = 0; i < LINES; i++) {
+    line[i].y = Math.Int(middle - height / 2 + (i - (LINES - 1) / 2) * height * 1.3);
+    write_line(i);
+  }
+  ring.sprite.SetImage(ring.image);
+  ring.sprite.SetPosition(Math.Int(line[0].x - 14 * K - ring.size), Math.Int(middle - ring.size / 2), 41);
+}
+
+fun system_update (progress) {
+  local.percent = Math.Int(Math.Clamp(progress, 0, 100));
+  if (!ready && percent < shown) global.ready = 1;
+  else if (percent <= shown) return;        # never backwards
+  global.shown = percent;
+  if (ready) {
+    line[1].text = working + percent + "% complete";
+    write_line(1);
+  }
+}
+if (updating) Plymouth.SetSystemUpdateFunction(system_update);
+
+# ---- the animation -----------------------------------------------------------
 
 frame = 0;
+caption_on = 1;
 fun refresh () {
   local.t = frame / RATE;
   global.frame = frame + 1;
 
   if (aero) {
-    ring.turned = ring.image.Rotate(t * Math.Pi * 2 / 1.2);     # once around in 1.2 seconds
-    ring.sprite.SetImage(ring.turned);
+    ring.sprite.SetImage(ring.image.Rotate(t * Math.Pi * 2 / 1.2));     # once around in 1.2 seconds
     return;
   }
 
@@ -199,16 +245,15 @@ fun refresh () {
   local.pulse = ramp(JOIN, JOIN + 1.0, t) * (0.42 - 0.28 * Math.Cos((t - JOIN) * 2.4));
   glow.sprite.SetOpacity(Math.Min(1, flash + pulse));
 }
-caption_on = 1;
 Plymouth.SetRefreshFunction(refresh);
 
-# ---- password and questions -------------------------------------------------
+# ---- password and questions --------------------------------------------------
 
 ask.on = 0;
 fun ask_open (prompt) {
   if (!ask.on) {
-    ask.entry_image = Image(art + "entry.png");
-    ask.bullet_image = Image(art + "bullet.png");
+    ask.entry_image = art("entry.png");
+    ask.bullet_image = art("bullet.png");
     ask.entry = Sprite(ask.entry_image);
     ask.w = ask.entry_image.GetWidth();
     ask.h = ask.entry_image.GetHeight();
@@ -224,18 +269,18 @@ fun ask_open (prompt) {
   ask.entry.SetOpacity(1);
   ask.prompt.SetOpacity(1);
   ask.prompt_image = Image.Text(prompt, 1, 1, 1, 1, small, "center");
-  ask.prompt.SetImage(ask.prompt_image);
-  ask.prompt.SetPosition(Math.Int(W / 2 - ask.prompt_image.GetWidth() / 2),
-                         Math.Int(ask.y - ask.prompt_image.GetHeight() - 24 * unit), 50);
+  centre(ask.prompt, ask.prompt_image, ask.y - ask.prompt_image.GetHeight() - 24 * unit, 50);
   if (Plymouth.GetCapslockState()) {
     ask.caps_image = Image.Text("Caps Lock is on", 1, 0.83, 0.42, 1, small);
-    ask.caps.SetImage(ask.caps_image);
-    ask.caps.SetPosition(Math.Int(W / 2 - ask.caps_image.GetWidth() / 2), Math.Int(ask.y + ask.h + 24 * unit), 50);
+    centre(ask.caps, ask.caps_image, ask.y + ask.h + 24 * unit, 50);
     ask.caps.SetOpacity(1);
   } else ask.caps.SetOpacity(0);
 }
 
 fun ask_password (prompt, bullets) {
+  global.asked.prompt = prompt;             # for a monitor that comes later
+  global.asked.bullets = bullets;
+  global.asked.secret = 1;
   ask_open(prompt);
   ask.typed.SetOpacity(0);
   local.step = ask.bullet_image.GetWidth();
@@ -251,6 +296,9 @@ fun ask_password (prompt, bullets) {
 }
 
 fun ask_question (prompt, entry) {
+  global.asked.prompt = prompt;
+  global.asked.entry = entry;
+  global.asked.secret = 0;
   ask_open(prompt);
   for (local.i = 0; ask.bullet[i]; i++) ask.bullet[i].SetOpacity(0);
   ask.typed_image = Image.Text(entry, 0.10, 0.16, 0.27, 1, small);
@@ -273,3 +321,24 @@ fun ask_close () {
 Plymouth.SetDisplayPasswordFunction(ask_password);
 Plymouth.SetDisplayQuestionFunction(ask_question);
 Plymouth.SetDisplayNormalFunction(ask_close);
+
+# ---- monitors ----------------------------------------------------------------
+# The start often begins in the picture mode of the firmware. The monitor gets
+# its own mode only when the driver of the graphics card is there.
+
+fun lay_out () {
+  measure();
+  if (aero) lay_out_aero(); else lay_out_start();
+}
+
+fun monitors_changed () {
+  if (Window.GetWidth() < 1 || Window.GetWidth() == W && Window.GetHeight() == H) return;
+  lay_out();
+  if (notice.text != "") show_message(notice.text);
+  if (ask.on) {
+    ask_close();
+    if (asked.secret) ask_password(asked.prompt, asked.bullets); else ask_question(asked.prompt, asked.entry);
+  }
+}
+Plymouth.SetDisplayHotplugFunction(monitors_changed);
+lay_out();

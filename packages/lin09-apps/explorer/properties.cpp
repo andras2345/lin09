@@ -750,7 +750,7 @@ private:
         row(b, {button("&Share...", [this, look] { shareWindow(look); }), nullptr});
         b = box(v, "Password Protection");
         b->addWidget(label("Whether people need an account and a password on this computer to open shared folders is decided when you share a folder.", 1, {}, true));
-        b->addWidget(new Lin09::Link("Network and Sharing Center", nullptr, [] { run("lin09-controlpanel", {"network/1"}); }));
+        b->addWidget(new Lin09::Link("Network and Sharing Center", nullptr, [] { run("lin09-controlpanel", {"network"}); }));
         v->addStretch(1);
     }
     void shareWindow(const std::function<void()> &then)

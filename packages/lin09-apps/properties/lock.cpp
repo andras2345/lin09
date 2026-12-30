@@ -232,7 +232,7 @@ QDialog *screenLock()
         const std::shared_ptr<void> back(nullptr, [was = read()](void *) { write(was); });
         write(*now);
         d->setEnabled(false);
-        runLater(d, "/usr/libexec/kscreenlocker_greet", {"--testing"}, [d, preview, back](int, const QString &) {
+        runLater(d, "/usr/libexec/kscreenlocker_greet", {"--testing", "--shell", "org.lin09.screens"}, [d, preview, back](int, const QString &) {
             d->setEnabled(true);
             preview->setFocus();
         });

@@ -1,6 +1,6 @@
 Name:           lin09-apps
 Version:        1.0
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        Lin09's own programs
 License:        GPL-2.0-or-later
 Source0:        %{name}-%{version}.tar.gz
@@ -72,6 +72,7 @@ Requires:       cups-client
 Requires:       dbus-daemon
 Requires:       distribution-gpg-keys
 Requires:       dnf5-plugins
+Requires:       fedora-workstation-repositories
 Requires:       ffmpeg-free
 Requires:       firewalld
 Requires:       flatpak
@@ -513,6 +514,16 @@ Writes letters and other documents, with fonts, colors and pictures.
 %{_datadir}/polkit-1/rules.d/lin09-setup.rules
 
 %changelog
+* Wed Dec 30 2026 Lin09 <lin09@localhost> - 1.0-6
+- Screen resolution in the right-click menu of the desktop, and Adjust screen resolution in the Control Panel, open the page with the resolution. They opened the one for the size of text
+- Preview in the Screen Lock Settings shows Lin09's lock screen
+- Device Manager: Update firmware is gone. Lin09 Update installs new firmware
+- Turn Lin09 features on or off: "Firmware updates" is selected, and when you clear it, Lin09 Update no longer looks for firmware
+- Remote Desktop Connection: one Enter is enough for a computer that you used before
+- A link to Help brings a Help window that is already open to the front
+- The sources of drivers from NVIDIA can't be uninstalled by mistake
+- Part of KB1001004
+
 * Wed Dec 30 2026 Lin09 <lin09@localhost> - 1.0-5
 - Turn Lin09 features on or off: you can uninstall the games, Media Player, Paint and other apps that you don't need, and install them again
 - Device Drivers: choose between several drivers for graphics cards from NVIDIA and Wi-Fi from Broadcom. Lin09 installs the one that you select, and helps with Secure Boot. If the screen stays black with it, the list at the start of the computer has a line without the driver

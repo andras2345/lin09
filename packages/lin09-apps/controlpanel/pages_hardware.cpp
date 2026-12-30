@@ -749,7 +749,6 @@ public:
         button("Scan for hardware changes", [this] { refresh(); });
         m_show = button("Properties", [this] { properties(); });
         button("Update driver", [this] { m_panel->go("drivers"); });
-        button("Update firmware", [this] { m_panel->go("update?check"); });
         bar->addStretch();
         bar->addHelp("devices");
         v->addWidget(bar);

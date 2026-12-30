@@ -3,6 +3,7 @@
 #include <KConfigGroup>
 #include <KSharedConfig>
 #include <KUser>
+#include <QCoreApplication>
 #include <QFile>
 #include <QProcess>
 
@@ -46,6 +47,18 @@ void Access::save()
 QString Access::login() const
 {
     return KUser().loginName();
+}
+
+bool Access::preview() const
+{
+    return QCoreApplication::arguments().contains("--testing");
+}
+
+// The screen locker itself ends only after the right password.
+void Access::endPreview() const
+{
+    if (preview())
+        QCoreApplication::quit();
 }
 
 void Access::start(const QString &program, const QStringList &arguments) const

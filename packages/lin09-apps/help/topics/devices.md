@@ -15,7 +15,7 @@ The **AutoPlay** window shows what you can do with it, for example open its fold
 
 1. Try another USB port, without a hub.
 2. Install the [updates](settings:update). New devices often need a new version.
-3. Turn on **Firmware updates** in [Lin09 Features](settings:features). They come from the makers of the devices.
+3. Look at the optional updates in [Lin09 Update](settings:update). New firmware from the makers of the devices is among them, unless **Firmware updates** is turned off in [Lin09 Features](settings:features).
 4. Start the [troubleshooter for devices](<run:lin09-troubleshoot devices>), the one for the [printer](<run:lin09-troubleshoot printer>) or the one for [Bluetooth](<run:lin09-troubleshoot bluetooth>).
 
 ## Choose another driver

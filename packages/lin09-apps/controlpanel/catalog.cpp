@@ -60,7 +60,7 @@ const QList<Category> &categories()
         {"hardware", "Hardware and Sound", "lin09-cat-hardware", {{"View devices and printers", "devices"}, {"Add a device", "bluetooth"}, {"Adjust commonly used mobility settings", "mobility"}}},
         {"programs", "Programs", "lin09-cat-programs", {{"Uninstall a program", "programs"}, {"Get programs", "getprograms"}}},
         {"users", "User Accounts", "lin09-cat-users", {{"Change your account picture", "users/6"}, {"Add or remove user accounts", "users/1"}}},
-        {"appearance", "Appearance and Personalization", "lin09-cat-appearance", {{"Change the theme", "personalization"}, {"Change desktop background", "background"}, {"Adjust screen resolution", "display"}}},
+        {"appearance", "Appearance and Personalization", "lin09-cat-appearance", {{"Change the theme", "personalization"}, {"Change desktop background", "background"}, {"Adjust screen resolution", "display/1"}}},
         {"region", "Clock, Language, and Region", "lin09-cat-region", {{"Change keyboards or other input methods", "region/1"}, {"Change display language", "region/1"}}},
         {"access", "Ease of Access", "lin09-cat-access", {{"Make the computer easier to use", "access"}, {"Optimize visual display", "access/1"}}},
     };

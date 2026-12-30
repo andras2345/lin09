@@ -892,7 +892,8 @@ PageView *updateSettingsPage(Panel *panel, const QString &)
     auto *apps = check("Apps from Flathub", "Update apps from Flathub together with important updates", "Apps");
     auto *notices = check("Notices", "Show a notice in the taskbar when new updates are available", "Notices");
     s->gap(6);
-    s->text("Lin09 Update can also install new firmware of devices. These updates are always optional.");
+    s->text(Updater::wantsFirmware() ? "Lin09 Update also looks for new firmware of devices. These updates are always optional." : "Lin09 Update does not look for new firmware of devices, because \"Firmware updates\" is turned off.");
+    s->link("Turn Lin09 features on or off", "features");
     s->stretch();
     auto *foot = static_cast<QHBoxLayout *>(s->foot()->layout());
     foot->addStretch(1);

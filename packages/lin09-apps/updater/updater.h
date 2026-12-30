@@ -72,6 +72,8 @@ public:
     void restart();              ///< the computer, now
     void hide(const QString &key, bool on);
     bool prepared() const;       ///< downloaded already
+    /// "Firmware updates" in "Turn Lin09 features on or off"
+    static bool wantsFirmware();
 
     // what is going on
     QString phase;               ///< "Downloading updates..."

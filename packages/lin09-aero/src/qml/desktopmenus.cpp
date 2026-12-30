@@ -402,7 +402,7 @@ void DesktopMenus::background(QMenu *m)
                 });
         }
     m->addSeparator();
-    m->addAction(icon(u"video-display"_s), u"Screen resolution"_s, m, [] { command(u"lin09-controlpanel"_s, {u"display"_s}); });
+    m->addAction(icon(u"video-display"_s), u"Screen resolution"_s, m, [] { command(u"lin09-controlpanel"_s, {u"display/1"_s}); });
     if (there(u"lin09-gadgets"_s))
         m->addAction(icon(u"lin09-gadgets"_s), u"Gadgets"_s, m, [] {
             Gadgets::self()->show(true);

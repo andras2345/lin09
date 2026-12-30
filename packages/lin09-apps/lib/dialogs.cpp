@@ -4,6 +4,7 @@
 #include <KService>
 #include "look.h"
 #include "window.h"
+#include <QAbstractItemView>
 #include <QComboBox>
 #include <QCompleter>
 #include <QCoreApplication>
@@ -13,6 +14,7 @@
 #include <QPainter>
 #include <QPushButton>
 #include <QSysInfo>
+#include <QTimer>
 #include <QVBoxLayout>
 
 namespace Lin09
@@ -266,6 +268,29 @@ void typeInto(QComboBox *box, bool suggestions)
     box->completer()->setCompletionMode(QCompleter::PopupCompletion);
     box->completer()->setCaseSensitivity(Qt::CaseInsensitive);
 }
+
+namespace
+{
+class EnterKey : public QObject
+{
+public:
+    EnterKey(QObject *list, QPushButton *button) : QObject(button), m_button(button) { list->installEventFilter(this); }
+
+protected:
+    bool eventFilter(QObject *, QEvent *e) override
+    {
+        if (e->type() == QEvent::KeyPress)
+            if (const int key = static_cast<QKeyEvent *>(e)->key(); key == Qt::Key_Return || key == Qt::Key_Enter)
+                QTimer::singleShot(0, m_button, &QPushButton::click); // after the list has put the chosen line into the box
+        return false;
+    }
+
+private:
+    QPushButton *m_button;
+};
+}
+
+void enterPresses(QComboBox *box, QPushButton *button) { new EnterKey(box->completer()->popup(), button); }
 
 void sendMail(QWidget *parent, const QStringList &files, const QString &subject, const QString &text)
 {

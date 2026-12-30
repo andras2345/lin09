@@ -13,6 +13,8 @@ class Access : public QObject
     Q_PROPERTY(bool contrast READ contrast WRITE setContrast NOTIFY changed)
     // the user who runs this program
     Q_PROPERTY(QString login READ login CONSTANT)
+    // The screen locker only shows what the lock screen looks like, and locks nothing.
+    Q_PROPERTY(bool preview READ preview CONSTANT)
 
 public:
     explicit Access(QObject *parent = nullptr);
@@ -21,6 +23,8 @@ public:
     bool contrast() const { return m_contrast; }
     void setContrast(bool contrast);
     QString login() const;
+    bool preview() const;
+    Q_INVOKABLE void endPreview() const;
     Q_INVOKABLE QString hint(const QString &login) const;
     // The program stays open when the screen that starts it ends.
     Q_INVOKABLE void start(const QString &program, const QStringList &arguments) const;

@@ -7,4 +7,4 @@
 
 The kind of the file is chosen in the same window: Ogg and MP3 are small, FLAC and WAV keep every detail.
 
-If the bar does not move, choose your microphone in [Sound](settings:sound).
+If the bar does not move, choose your microphone in [Sound](settings:sound/1).

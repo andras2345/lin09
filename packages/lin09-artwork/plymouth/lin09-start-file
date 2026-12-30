@@ -1,0 +1,41 @@
+#!/usr/bin/sh
+# lin09-start-file: puts the installed start screen into the start file (initramfs) of the Linux that starts next.
+#
+# The start screen, the question for the password of the drive and the update screen run from that file, which has
+# a copy of the theme. A new Linux brings a new file, but without one an update of the theme would not be seen.
+# Nothing happens when the copy is the same, and when something fails, the old file stays.
+set -u
+umask 077
+
+sums=/usr/share/plymouth/themes/lin09/files.sha256   # checksums of all files of the theme
+
+# has_theme FILE: the start file can be read, and its start screen is the installed one
+has_theme()
+{
+    lsinitrd -f "${sums#/}" "$1" 2>/dev/null | cmp -s - "$sums"
+}
+
+command -v dracut >/dev/null && command -v lsinitrd >/dev/null || exit 0
+[ "$(plymouth-set-default-theme 2>/dev/null)" = lin09 ] || exit 0
+
+linux=$(grubby --default-kernel 2>/dev/null)
+linux=${linux##*/vmlinuz-}
+file=/boot/initramfs-$linux.img
+# Without this file, a new Linux is just being installed, and makes its own.
+[ -n "$linux" ] && [ -d "/usr/lib/modules/$linux" ] && [ -s "$file" ] || exit 0
+has_theme "$file" && exit 0
+
+size=$(stat -c %s "$file")
+free=$(df -B1 --output=avail /boot | tail -n 1)
+if [ "$free" -lt $((size + size / 4 + 16777216)) ]; then
+    echo "Not enough space in /boot for a new start file. The start screen changes with the next Linux." >&2
+    exit 0
+fi
+
+new=$file.new
+trap 'rm -f "$new"' EXIT
+trap 'exit 1' HUP INT TERM
+dracut --quiet --force "$new" "$linux" && has_theme "$new" || exit 1
+sync "$new"
+mv -f "$new" "$file"
+sync -f "$file"

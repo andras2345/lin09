@@ -1,6 +1,6 @@
 Name:           lin09-signin
 Version:        1.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Sign-in screen and lock screen of Lin09
 License:        GPL-2.0-or-later
 Source0:        %{name}-%{version}.tar.gz
@@ -75,6 +75,12 @@ service, the checking of passwords and the locking itself are Plasma's.
 %{_datadir}/lin09/xdg/autostart/
 
 %changelog
+* Wed Dec 30 2026 Lin09 <lin09@localhost> - 1.0-3
+- The first password after a longer break opens the lock screen again. It failed after a minute of "Welcome" when the monitor lost its signal for a moment while it woke up
+- Preview in the Screen Lock Settings shows Lin09's lock screen, and a click or a key closes it
+- Ctrl+Alt+Del, "Change a password...": opens the page for your password
+- Part of KB1001004
+
 * Tue Dec 29 2026 Lin09 <lin09@localhost> - 1.0-2
 - The lock screen no longer stays at "Welcome" after Enter without a password, or after a password that was typed very quickly
 - Part of KB1001001

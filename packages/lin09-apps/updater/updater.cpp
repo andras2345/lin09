@@ -495,9 +495,14 @@ void Updater::findApps()
     });
 }
 
+bool Updater::wantsFirmware()
+{
+    QFile f("/etc/lin09/firmware-updates"); // written by lin09-settings-helper. There is none before the first change.
+    return !f.open(QIODevice::ReadOnly) || f.readAll().trimmed() != "no";
+}
 void Updater::findFirmware(bool lookOnline)
 {
-    if (findProgram("fwupdmgr").isEmpty())
+    if (!wantsFirmware() || findProgram("fwupdmgr").isEmpty())
         return partDone();
     const auto ask = [this, round = m_round] {
         if (round != m_round)

@@ -1,6 +1,6 @@
 Name:           lin09-artwork
 Version:        1.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Lin09 pictures: logo, wallpapers and boot screen
 License:        GPL-2.0-or-later AND CC-BY-SA-4.0
 Source0:        %{name}-%{version}.tar.gz
@@ -36,6 +36,8 @@ Requires:       plymouth
 Requires:       plymouth-plugin-script
 Requires:       plymouth-plugin-label
 Requires(post): plymouth-scripts
+Requires(posttrans): dracut
+Requires(posttrans): grubby
 
 %description -n plymouth-theme-lin09
 Three lights circle in and become the three leaves of the Lin09 logo while
@@ -102,6 +104,10 @@ done
 T=%{buildroot}%{_datadir}/plymouth/themes/lin09
 install -Dpm644 plymouth/lin09.plymouth plymouth/lin09.script out/plymouth/background.png -t $T
 for s in large small; do install -Dpm644 out/plymouth/$s/*.png -t $T/$s; done
+# for lin09-start-file, which compares the start file with it
+(cd $T && find * -type f | LC_ALL=C sort | xargs sha256sum) > files.sha256
+install -Dpm644 files.sha256 -t $T
+install -Dpm755 plymouth/lin09-start-file -t %{buildroot}%{_libexecdir}
 
 %post -n plymouth-theme-lin09
 # First installation only: a later choice by the user stays.
@@ -111,6 +117,9 @@ if [ $1 -eq 1 ]; then
     grep -q '^DeviceScale=' %{_sysconfdir}/plymouth/plymouthd.conf 2>/dev/null ||
         echo 'DeviceScale=1' >> %{_sysconfdir}/plymouth/plymouthd.conf
 fi
+
+%posttrans -n plymouth-theme-lin09
+%{_libexecdir}/lin09-start-file || :
 
 %postun -n plymouth-theme-lin09
 if [ $1 -eq 0 ] && [ "$(plymouth-set-default-theme 2>/dev/null)" = lin09 ]; then
@@ -143,7 +152,13 @@ fi
 %files -n plymouth-theme-lin09
 %license COPYING
 %{_datadir}/plymouth/themes/lin09/
+%{_libexecdir}/lin09-start-file
 
 %changelog
+* Wed Dec 30 2026 Lin09 <lin09@localhost> - 1.0-2
+- The screens while Lin09 starts, installs updates, restarts and shuts down have the right size on every monitor. They were far too large from 1440 lines on
+- The new screens are used from the next start on, also without a new Linux
+- Part of KB1001004
+
 * Tue Dec 29 2026 Lin09 <lin09@localhost> - 1.0-1
 - Logos, backgrounds and the start screen

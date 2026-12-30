@@ -30,7 +30,7 @@ Sign {
     function wheel(steps) { set(percent + 2 * steps); }
     function entries() {
         return [{ text: "Open Volume Mixer", key: "mixer", bold: true }, { text: muted ? "Unmute" : "Mute", key: "mute", enabled: !!speaker }, null,
-            { text: "Playback devices", key: "sound" }, { text: "Recording devices", key: "sound" }, { text: "Sounds", key: "sounds" }];
+            { text: "Playback devices", key: "sound" }, { text: "Recording devices", key: "sound/1" }, { text: "Sounds", key: "sound/2" }];
     }
     function choose(key) {
         if (key === "mixer")

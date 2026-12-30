@@ -9,6 +9,7 @@
   lin09-settings-helper restart-after-failure yes|no
   lin09-settings-helper memory SIZE            compressed memory: "auto", "none" or a number of megabytes
   lin09-settings-helper variables NAME[=VALUE]...  environment variables for everybody; without a value one goes away
+  lin09-settings-helper firmware yes|no        whether Lin09 Update looks for new firmware of the devices
   lin09-settings-helper sources ID=WHAT...     sources of packages and, as "flatpak:NAME", of apps. WHAT is "on", "off", "add"
                                                for one of sources.json that is not here yet, the address of the only server to
                                                use, or "auto" for all servers of the source
@@ -166,6 +167,16 @@ def variables(*changes):
     write("/etc/environment", "\n".join(lines) + ("\n" if lines else ""))
 
 
+def firmware(answer):
+    """Lin09 Update asks this file. fwupd's own timer would go on downloading the list."""
+    if answer not in ("yes", "no"):
+        fail("The answer has to be yes or no.")
+    os.makedirs("/etc/lin09", exist_ok=True)
+    write("/etc/lin09/firmware-updates", answer + "\n")
+    if answer == "no":
+        run("systemctl", "disable", "--now", "fwupd-refresh.timer")
+
+
 def add_source(name):
     """Puts a source on the computer in the way that its maker wants. The sources and their addresses are in sources.json."""
     source = json.loads(read("/usr/share/lin09/sources.json") or "{}").get(name)
@@ -212,7 +223,7 @@ def sources(*changes):
 def main():
     commands = {
         "time-server": (time_server, 1, 1), "time-sync": (time_sync, 1, 1), "boot-list": (boot_list, 0, 0), "boot-menu": (boot_menu, 2, 2),
-        "restart-after-failure": (restart_after_failure, 1, 1), "memory": (memory, 1, 1), "variables": (variables, 1, 500), "sources": (sources, 1, 500),
+        "restart-after-failure": (restart_after_failure, 1, 1), "memory": (memory, 1, 1), "variables": (variables, 1, 500), "firmware": (firmware, 1, 1), "sources": (sources, 1, 500),
     }
     name, args = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
     if name not in commands or not commands[name][1] <= len(args) <= commands[name][2]:

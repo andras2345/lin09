@@ -2,6 +2,7 @@
 // Turn Lin09 features on or off: services, large programs that are downloaded first, and Lin09's own programs that somebody can do without
 #include "firewall.h"
 #include "pages.h"
+#include "../updater/updater.h"
 #include "wine.h"
 #include <QDBusConnection>
 #include <QDBusMessage>
@@ -16,6 +17,8 @@ using namespace Lin09;
 
 namespace
 {
+const QString firmware = "firmware"; ///< in the place of a unit: a setting of Lin09 Update
+
 struct Feature {
     QString group, name, text, unit;
     QStringList packages;
@@ -28,7 +31,7 @@ struct Feature {
         const auto at = [this](const char *folder) { return QFileInfo::exists(folder + there); };
         return there.isEmpty() || (ofLin09() ? at("/usr/share/applications/") : !findProgram(there).isEmpty() || at("/usr/sbin/") || at("/usr/bin/"));
     }
-    bool isOn() const { return isThere() && (unit.isEmpty() || Units::enabled(unit) || Units::state(unit) == "active"); }
+    bool isOn() const { return isThere() && (unit.isEmpty() || (unit == firmware ? Updater::wantsFirmware() : Units::enabled(unit) || Units::state(unit) == "active")); }
 };
 
 /// A program of Lin09, which has a package of its own. @p more: packages that only it and other optional programs need
@@ -54,7 +57,7 @@ const QList<Feature> &features()
         {{}, "Containers (Podman)", "For software developers", {}, {"podman"}, "podman"},
         program({}, "gadgets", "Desktop gadgets", "Clock, weather and other small programs on the desktop", {"lin09-shell-gadgets"}),
         {{}, "File sharing (Samba)", "Lets Windows computers open folders that you share", "smb.service", {"samba"}, "smbd", "samba"},
-        {{}, "Firmware updates", "Updates for the parts of the computer, from their makers", "fwupd-refresh.timer", {}, {}},
+        {{}, "Firmware updates", "Lin09 Update also looks for a new BIOS and other firmware", firmware, {"fwupd"}, "fwupdmgr"},
         program(games, "freecell", "FreeCell", "A card game that can almost always be won", {cards}),
         program(games, "minesweeper", "Minesweeper", "Find the mines without stepping on one"),
         program(games, "solitaire", "Solitaire", "The card game that everybody knows", {cards}),
@@ -223,6 +226,15 @@ private:
         m.setAutoStartService(false);
         QDBusConnection::sessionBus().call(m, QDBus::NoBlock);
     }
+    void lookForFirmware(bool on, std::function<void(const QString &)> then)
+    {
+        runLater(this, "pkexec", {"/usr/libexec/lin09-settings-helper", "firmware", on ? "yes" : "no"}, [then](int code, const QString &out) {
+            // the page of Lin09 Update shows what it found before
+            if (auto *u = Updater::self(); !code && u->state() != Updater::Unknown)
+                u->check(false);
+            then(!code ? QString() : code == 126 || code == 127 || out.isEmpty() ? cancelled : out);
+        });
+    }
     /// A service, or programs of others
     void turn(Row *row)
     {
@@ -232,6 +244,8 @@ private:
         const auto unit = [this, &f, on, then](const QString &wrong) {
             if (!wrong.isEmpty() || f.unit.isEmpty())
                 return then(wrong);
+            if (f.unit == firmware)
+                return lookForFirmware(on, then);
             Units::set(this, f.unit, on, [this, &f, on, then](const QString &e) { !e.isEmpty() || f.service.isEmpty() ? then(e) : Firewall::letThrough(this, f.service, on, then); });
         };
         if (on ? f.isThere() : !f.unit.isEmpty() || !f.isThere()) // nothing to download or to remove

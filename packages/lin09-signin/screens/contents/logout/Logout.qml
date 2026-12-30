@@ -68,7 +68,7 @@ Item {
                         {text: "Lock this computer", shown: system.canLock, run: () => root.lockScreenRequested()},
                         {text: "Switch User", shown: system.canSwitchUser, run: () => { system.switchUser(); root.cancelRequested(); }},
                         {text: "Log off", shown: canLogout, run: () => root.logoutRequested()},
-                        {text: "Change a password...", shown: true, run: () => root.start("lin09-controlpanel", "users")},
+                        {text: "Change a password...", shown: true, run: () => root.start("lin09-controlpanel", "users/4")},
                         {text: "Start Task Manager", shown: true, run: () => root.start("lin09-taskmanager")},
                     ].filter(item => item.shown)
                     Item {

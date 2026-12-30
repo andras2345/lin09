@@ -2,7 +2,7 @@
 
 Name:           lin09-aero
 Version:        1.0
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        Glass for Lin09: window frames, buttons and the taskbar
 License:        GPL-2.0-or-later
 Source0:        %{name}-%{version}.tar.gz
@@ -89,6 +89,10 @@ Header files and the CMake description of Lin09's glass.
 %{_libdir}/cmake/lin09glass/
 
 %changelog
+* Wed Dec 30 2026 Lin09 <lin09@localhost> - 1.0-6
+- Desktop, right click, Screen resolution: opens the page with the resolution. It opened the one for the size of text
+- Part of KB1001004
+
 * Wed Dec 30 2026 Lin09 <lin09@localhost> - 1.0-5
 - Taskbar: when you point to an icon in the window behind the arrow, its name appears there. It was in the corner of the screen
 - Part of KB1001003

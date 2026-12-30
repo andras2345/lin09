@@ -127,6 +127,7 @@ public:
         setCentralWidget(w);
         connect(q, &QPushButton::clicked, this, [] { help("remotedesktop"); });
         connect(m_connect, &QPushButton::clicked, this, [this] { take(), begin(); });
+        enterPresses(m_computer, m_connect), enterPresses(m_computer2, m_connect);
         connect(m_more, &QToolButton::clicked, this, [this] { take(), expand(m_tabs->isHidden()); });
         const QStringList recent = App::config().readEntry("Recent", QStringList());
         m_computer->addItems(recent), m_computer2->addItems(recent);

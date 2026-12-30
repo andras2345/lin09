@@ -114,7 +114,7 @@ public:
         more->setAutoRaise(true);
         more->setIcon(icon("audio-input-microphone"));
         more->setToolTip("Choose the microphone and its loudness");
-        connect(more, &QToolButton::clicked, this, [] { run("lin09-controlpanel", {"sound"}); });
+        connect(more, &QToolButton::clicked, this, [] { run("lin09-controlpanel", {"sound/1"}); });
         auto *q = new QToolButton;
         q->setAutoRaise(true);
         q->setIcon(icon("help-contents", "help-browser"));
@@ -149,7 +149,7 @@ private:
         const auto device = QMediaDevices::defaultAudioInput();
         if (device.isNull()) {
             if (ask(this, "Sound Recorder", "Lin09 can't find a microphone", "Connect a microphone, or choose one in the sound settings.", {"Sound settings", "Close"}, 1, icon("dialog-warning")) == 0)
-                run("lin09-controlpanel", {"sound"});
+                run("lin09-controlpanel", {"sound/1"});
             return;
         }
         if (!m_raw.isOpen() && !m_raw.open())

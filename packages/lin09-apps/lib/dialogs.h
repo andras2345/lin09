@@ -71,6 +71,8 @@ LIN09UI void about(QWidget *parent);
 /// A list to type into. Its entries are only offers: Enter keeps what is typed.
 /// (With Qt's own completion Enter puts the first entry in place of a selected text.)
 LIN09UI void typeInto(QComboBox *box, bool suggestions = true);
+/// Lets Enter in the list of suggestions press `button` too. By itself this list keeps the key and only closes.
+LIN09UI void enterPresses(QComboBox *box, QPushButton *button);
 /// A new message with these files in the user's mail program, or word that there is none
 LIN09UI void sendMail(QWidget *parent, const QStringList &files, const QString &subject = {}, const QString &text = {});
 }

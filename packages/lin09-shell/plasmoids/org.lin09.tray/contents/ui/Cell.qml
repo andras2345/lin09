@@ -13,6 +13,7 @@ PlasmaCore.ToolTipArea {
     property bool open: false           // its window is shown
     property bool busy: false
     property bool dark: false           // it stands on a light surface
+    readonly property color ink: dark ? "#2b3a4c" : "white"     // of the drawings in one colour
     property alias over: area.containsMouse
     signal picked()
     signal menuAt(real x, real y)
@@ -54,7 +55,7 @@ PlasmaCore.ToolTipArea {
         roundToIconSize: false
         animated: false
         Kirigami.Theme.inherit: false
-        Kirigami.Theme.textColor: "white"       // the signs have a dark line around them, so they show on light surfaces too
+        Kirigami.Theme.textColor: cell.ink
         opacity: cell.busy ? .55 : 1
     }
     Text {

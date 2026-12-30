@@ -33,6 +33,9 @@ public:
 
     /// The colour that a program's taskbar button lights up in, taken from its icon.
     Q_INVOKABLE QColor iconColor(const QVariant &icon) const;
+    /// The sign of a program on a light surface. A white one could not be seen there, so its greys are turned round: white gets the
+    /// colour of the ink. All other signs stay as they are.
+    Q_INVOKABLE QVariant onLight(const QVariant &icon, const QColor &ink) const;
 
     /// Entries for the jump list: [{title, items: [{text, icon, key, tip}]}]
     Q_INVOKABLE QVariantList jumpList(const QUrl &launcher);

@@ -238,6 +238,13 @@ PageView *actionCenterPage(Panel *panel, const QString &)
     const auto checked = updates.readEntry("Checked", QDateTime());
     if (!firewallOn())
         notice(2, "Firewall (Important)", "The firewall is turned off.", "Turn on now", [s, panel] { turnOnFirewall(s, [panel] { panel->go("actioncenter", false); }); });
+    // security updates that could not be downloaded
+    const auto left = updates.config()->group("Left");
+    const auto hidden = updates.readEntry("Hidden", QStringList());
+    const auto all = left.keyList();
+    const int missing = std::count_if(all.cbegin(), all.cend(), [&](const QString &key) { return !hidden.contains(key) && left.readEntry(key, QStringList()).value(2) == "security"; });
+    if (missing)
+        notice(2, "Lin09 Update (Important)", QString("%1 security update%2 could not be downloaded.").arg(missing).arg(missing == 1 ? "" : "s"), "See what is missing...", [panel] { panel->go("update?important"); });
     if (pending)
         notice(1, "Lin09 Update", QString("%1 update%2 can be installed.").arg(pending).arg(pending == 1 ? "" : "s"), "Install updates...", [panel] { panel->go("update"); });
     else if (!checked.isValid() || checked.daysTo(QDateTime::currentDateTime()) > 14)

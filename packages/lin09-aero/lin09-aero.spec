@@ -2,7 +2,7 @@
 
 Name:           lin09-aero
 Version:        1.0
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Glass for Lin09: window frames, buttons and the taskbar
 License:        GPL-2.0-or-later
 Source0:        %{name}-%{version}.tar.gz
@@ -89,6 +89,10 @@ Header files and the CMake description of Lin09's glass.
 %{_libdir}/cmake/lin09glass/
 
 %changelog
+* Wed Dec 30 2026 Lin09 <lin09@localhost> - 1.0-4
+- Taskbar: white signs of other programs are dark in the window behind the arrow
+- Part of KB1001002
+
 * Tue Dec 29 2026 Lin09 <lin09@localhost> - 1.0-3
 - Small windows that have only the Close button can no longer be maximized or snapped to the edges of the screen
 - Explorer's list on the taskbar no longer shows "Trash" beside "Recycle Bin"

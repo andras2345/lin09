@@ -12,8 +12,8 @@ lin09_app(explorer main.cpp portal.cpp chooser.cpp properties.cpp ../openwith/wi
 install(FILES autostart/org.lin09.explorer.desktop DESTINATION ${KDE_INSTALL_AUTOSTARTDIR})
 install(FILES explorer/org.lin09.explorer.FileManager1.service explorer/org.freedesktop.impl.portal.desktop.lin09.service DESTINATION ${KDE_INSTALL_DBUSSERVICEDIR})
 install(FILES explorer/lin09.portal DESTINATION ${KDE_INSTALL_DATADIR}/xdg-desktop-portal/portals)
-lin09_app(controlpanel main.cpp catalog.cpp panel.cpp pages.cpp pages_system.cpp pages_hardware.cpp parts.cpp pages_firewall.cpp pages_credentials.cpp pages_look.cpp pages_update.cpp pages_programs.cpp pages_started.cpp pages_trayicons.cpp pages_autoplay.cpp pages_users.cpp pages_accountcontrol.cpp pages_troubleshooting.cpp pages_background.cpp pages_display.cpp pages_defaults.cpp pages_power.cpp powersettings.cpp pages_fonts.cpp pages_connections.cpp pages_access.cpp pages_notifications.cpp pages_signin.cpp pages_more.cpp ../openwith/window.cpp ../updater/updater.cpp ../explorer/autoplaykinds.cpp ../troubleshoot/list.cpp
-          LIBS Qt6::Qml KF6::KCMUtils KF6::I18nQml KF6::ColorScheme KF6::AuthCore KF6::KIOCore KF6::KIOWidgets KF6::Solid KF6::Service KF6::Notifications KF6::Wallet KF6::Archive KF6::Screen LayerShellQt::Interface PK::packagekitqt6)
+lin09_app(controlpanel main.cpp catalog.cpp panel.cpp pages.cpp pages_system.cpp pages_hardware.cpp parts.cpp pages_firewall.cpp pages_credentials.cpp pages_look.cpp pages_update.cpp pages_programs.cpp pages_started.cpp pages_trayicons.cpp pages_autoplay.cpp pages_users.cpp pages_accountcontrol.cpp pages_troubleshooting.cpp pages_background.cpp pages_display.cpp screenpicture.cpp pages_defaults.cpp pages_power.cpp powersettings.cpp pages_fonts.cpp pages_connections.cpp pages_access.cpp pages_notifications.cpp pages_signin.cpp pages_more.cpp ../openwith/window.cpp ../updater/updater.cpp ../updater/download.cpp ../explorer/autoplaykinds.cpp ../troubleshoot/list.cpp
+          LIBS Qt6::Qml KF6::KCMUtils KF6::I18nQml KF6::ColorScheme KF6::IconThemes KF6::AuthCore KF6::KIOCore KF6::KIOWidgets KF6::Solid KF6::Service KF6::Notifications KF6::Wallet KF6::Archive KF6::Screen LayerShellQt::Interface PK::packagekitqt6)
 # the Control Panel in place of KDE's settings program: the command, the search of the Start menu
 install(PROGRAMS controlpanel/session/systemsettings DESTINATION ${KDE_INSTALL_BINDIR})
 install(PROGRAMS controlpanel/lin09-accounts-helper controlpanel/lin09-uac-level DESTINATION ${CMAKE_INSTALL_PREFIX}/libexec)
@@ -31,7 +31,7 @@ install(FILES properties/org.lin09.settings.policy DESTINATION ${KDE_INSTALL_DAT
 kcoreaddons_add_plugin(krunner_lin09settings SOURCES controlpanel/runner.cpp controlpanel/catalog.cpp INSTALL_NAMESPACE "kf6/krunner")
 target_link_libraries(krunner_lin09settings KF6::Runner KF6::CoreAddons KF6::KIOGui)
 install(FILES controlpanel/session/lin09-settings.sh DESTINATION ${KDE_INSTALL_FULL_SYSCONFDIR}/xdg/plasma-workspace/env)
-lin09_app(update ../updater/main.cpp ../updater/updater.cpp LIBS PK::packagekitqt6 KF6::StatusNotifierItem KF6::Notifications)
+lin09_app(update ../updater/main.cpp ../updater/updater.cpp ../updater/download.cpp LIBS PK::packagekitqt6 KF6::StatusNotifierItem KF6::Notifications)
 install(FILES updater/lin09-update.service updater/lin09-update.timer DESTINATION ${KDE_INSTALL_SYSTEMDUSERUNITDIR})
 install(FILES updater/80-lin09-apps.preset DESTINATION ${CMAKE_INSTALL_PREFIX}/lib/systemd/user-preset)
 install(FILES updater/lin09-update.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR} RENAME org.lin09.update.notifyrc)

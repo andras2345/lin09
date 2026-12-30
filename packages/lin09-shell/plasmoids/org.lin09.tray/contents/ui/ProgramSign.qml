@@ -13,13 +13,14 @@ Cell {
     readonly property bool program: model.itemType === "StatusNotifier"
     readonly property string about: program ? model.ToolTipTitle || model.Title || "" : model.name ?? ""
 
-    icon: {
+    readonly property var picture: {
         if (!program)
             return model.icon ?? "";
         if (model.status === PlasmaCore.Types.NeedsAttentionStatus && (model.AttentionIcon || model.AttentionIconName))
             return model.AttentionIcon || model.AttentionIconName;
         return model.Icon || model.IconName || "";
     }
+    icon: dark ? Shell.onLight(picture, ink) : picture
     tip: about
     detail: program ? model.ToolTipSubTitle ?? "" : model.message ?? ""
 

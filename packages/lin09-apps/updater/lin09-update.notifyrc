@@ -15,3 +15,7 @@ Action=Popup
 [Event/failed]
 Name=Updates were not installed
 Action=Popup
+
+[Event/missing]
+Name=Updates could not be downloaded
+Action=Popup

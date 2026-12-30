@@ -1,6 +1,6 @@
 Name:           lin09-apps
 Version:        1.0
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Lin09's own programs
 License:        GPL-2.0-or-later
 Source0:        %{name}-%{version}.tar.gz
@@ -274,6 +274,13 @@ the search of the Start menu finds settings there.
 %{_datadir}/polkit-1/rules.d/lin09-setup.rules
 
 %changelog
+* Wed Dec 30 2026 Lin09 <lin09@localhost> - 1.0-4
+- Lin09 Update: when an update can't be downloaded, all others are installed. You see which ones were left out and why, and the next check tries them again
+- Lin09 Update: a red shield beside the clock when a security update is missing
+- Lin09 Update tells you when the system drive is full
+- Make it easier to read what's on your screen: the picture shows your own screen with each size. Point to a place in it to see it in its real size
+- Part of KB1001002
+
 * Tue Dec 29 2026 Lin09 <lin09@localhost> - 1.0-3
 - Lin09 Update shows the numbers of the updates for Lin09
 - Turn Lin09 features on or off: the progress bar moves from the start

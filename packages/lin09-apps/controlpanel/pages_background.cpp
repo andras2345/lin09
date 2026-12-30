@@ -22,6 +22,7 @@
 #include <QThreadPool>
 #include <QTimer>
 #include <QVBoxLayout>
+#include <cmath>
 
 using namespace Lin09;
 
@@ -261,14 +262,6 @@ private:
     QThreadPool m_pool;
 };
 
-/// What lies on the desktop
-struct Background {
-    QStringList pictures; ///< more than one: a slide show
-    QColor color;
-    int every = 1800, position = 2; ///< seconds; the numbers of Qt's Image.fillMode
-    bool shuffle = false;
-};
-
 QString local(QString p)
 {
     if (p.startsWith("file://"))
@@ -278,6 +271,25 @@ QString local(QString p)
     if (const int i = p.indexOf("/contents/images/"); i > 0)
         p.truncate(i);
     return p;
+}
+
+/// The picture of a wallpaper that suits a screen best: of the same shape, and not much smaller or larger
+QString pictureFor(const QString &path, const QSize &screen)
+{
+    if (!QFileInfo(path).isDir())
+        return path;
+    QString best;
+    qreal least = 1e9;
+    for (const auto &f : QDir(path + "/contents/images").entryInfoList(QDir::Files)) {
+        const QSize s = QImageReader(f.filePath()).size();
+        if (s.isEmpty())
+            continue;
+        const qreal shape = std::log(qreal(s.width()) * screen.height() / s.height() / screen.width()), size = std::log(qreal(s.width()) / screen.width());
+        if (const qreal k = qAbs(shape) * 20 + (size < 0 ? -size * 4 : size); k < least)
+            least = k, best = f.filePath();
+    }
+    return best;
+}
 }
 
 Background backgroundNow()
@@ -304,6 +316,31 @@ Background backgroundNow()
         b.position = f;
     return b;
 }
+
+QImage backgroundPicture(const Background &b, const QSize &screen, qreal scale)
+{
+    QImage out(screen, QImage::Format_ARGB32_Premultiplied);
+    out.fill(b.color.isValid() ? b.color : QColor(Qt::black));
+    QImageReader r(b.pictures.isEmpty() ? QString() : pictureFor(b.pictures.first(), screen));
+    r.setAutoTransform(true);
+    const bool turned = r.transformation() & QImageIOHandler::TransformationRotate90;
+    const QSize whole = turned ? r.size().transposed() : r.size();
+    if (!whole.isValid())
+        return out;
+    const bool own = b.position == 3 || b.position == 6; // "Tile" and "Center" keep the size of the picture
+    const QSize size = b.position == 0 ? screen : own ? whole * scale : whole.scaled(screen, b.position == 1 ? Qt::KeepAspectRatio : Qt::KeepAspectRatioByExpanding);
+    r.setScaledSize(turned ? size.transposed() : size);
+    const QImage i = r.read();
+    QPainter p(&out);
+    if (b.position == 3)
+        p.fillRect(out.rect(), QBrush(i));
+    else
+        p.drawImage((screen.width() - i.width()) / 2, (screen.height() - i.height()) / 2, i);
+    return out;
+}
+
+namespace
+{
 
 void setBackground(const Background &b)
 {

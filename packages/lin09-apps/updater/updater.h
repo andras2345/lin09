@@ -10,10 +10,7 @@
 #include <functional>
 
 class QProcess;
-namespace PackageKit
-{
-class Transaction;
-}
+class PackageDownload;
 
 struct Update {
     enum Kind { Security, Fix, Feature, App, Firmware };
@@ -26,6 +23,7 @@ struct Update {
     QStringList links;
     qint64 size = 0;
     bool chosen = true, hidden = false;
+    QString left;         ///< why it could not be downloaded and was left out; empty when it was not
     QString title() const; ///< "Security Update for Python (3.15.3)"
     QString group() const; ///< "Lin09 and Fedora"
     bool important() const;
@@ -55,6 +53,10 @@ public:
     QList<Update> updates; ///< all that were found, also hidden ones
     QList<Update *> list(bool important, bool withHidden = false);
     int count(bool important) { return list(important).size(); }
+    /// What could not be downloaded since the last search on the Internet, security updates first
+    QList<Update *> leftOut();
+    static QString leftOutTitle(const QList<Update *> &l); ///< "2 updates could not be downloaded"
+    bool leftOutIsNew(); ///< true once for the same updates, so that nobody is told twice
 
     void check(bool lookOnline); ///< false: with what is known from the last time
     void install();              ///< the chosen ones
@@ -70,7 +72,7 @@ public:
     int percent = -1;            ///< -1: not known
     qint64 total = 0;
     int number = 0;
-    bool canCancel = false;
+    bool canCancel = false, downloading = false;
     QString error, errorText;    ///< after Failed
     bool failedChecking = false;
     QDateTime checked() const;
@@ -98,18 +100,23 @@ private:
     void findFirmware(bool lookOnline);
     void partDone();
     void work(bool plan);
-    void packagesNow(const QStringList &ids, bool plan);
+    void counted(bool plan); ///< what is going to be installed
+    void packagesNow(bool plan);
+    void packagesReady(const QStringList &ids, bool plan);
     void planNow(bool plan);
     void appsNow();
     void firmwareNow();
     void finish();
     void remember();
+    void saveLeft();
+    void readLeft();
+    bool isReady(const Update &u) const; ///< all of its packages are downloaded
 
     State m_state = Unknown;
     int m_open = 0; ///< parts of the search that still run
     int m_round = 0; ///< the number of the search
     int m_code = 0; ///< PackageKit's number of the last error
-    bool m_plan = true, m_cancelled = false, m_needRestart = false;
+    bool m_cancelled = false, m_needRestart = false, m_planned = false;
     struct Found {
         QString id, summary, text;
         int info = 0;
@@ -119,7 +126,8 @@ private:
     };
     QHash<QString, Found> m_found;
     QList<Update> m_packages, m_apps, m_firmware, m_done;
-    QStringList m_ready, m_eula; ///< packages that are downloaded already; licenses to accept
-    QPointer<PackageKit::Transaction> m_running;
+    QStringList m_ready; ///< packages that are downloaded already
+    QString m_nothing;   ///< the error when no package could be downloaded, while apps still can be
+    QPointer<PackageDownload> m_download;
     QPointer<QProcess> m_process;
 };

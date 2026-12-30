@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "updater.h"
 #include "app.h"
+#include "download.h"
 #include "system.h"
 #include <KConfigGroup>
 #include <KOSRelease>
@@ -170,9 +171,10 @@ Updater::Updater() : QObject(qApp)
 {
     packagesMayAsk();
     connect(Daemon::global()->offline(), &Offline::changed, this, [this] {
-        if (Daemon::global()->offline()->updateTriggered() && (m_state == Unknown || m_state == UpToDate || m_state == Available))
+        if (Daemon::global()->offline()->updateTriggered() && (m_state == Unknown || m_state == UpToDate || m_state == Available)) {
+            readLeft();
             set(Restart);
-        else if (!Daemon::global()->offline()->updateTriggered() && m_state == Restart)
+        } else if (!Daemon::global()->offline()->updateTriggered() && m_state == Restart)
             check(false);
     });
 }
@@ -232,6 +234,7 @@ void Updater::check(bool lookOnline)
                 return fail("Lin09 could not search for new updates", errorText, true);
             auto g = stateGroup();
             g.writeEntry("Checked", QDateTime::currentDateTime(), KConfig::Notify);
+            g.config()->deleteGroup("Left"); // these are tried again
             g.config()->syncNow();
             findPackages();
         });
@@ -459,11 +462,15 @@ void Updater::partDone()
         return;
     const auto hidden = stateGroup().readEntry("Hidden", QStringList());
     updates = m_packages + m_apps + m_firmware;
+    // when the installation is planned already, its updates are the chosen ones
+    const bool triggered = Daemon::global()->offline()->updateTriggered();
+    const bool planned = triggered && std::any_of(updates.cbegin(), updates.cend(), [this](const Update &u) { return isReady(u); });
     for (auto &u : updates)
-        u.hidden = hidden.contains(u.key), u.chosen = u.important();
+        u.hidden = hidden.contains(u.key), u.chosen = planned && u.kind < Update::App ? isReady(u) : u.important();
+    readLeft();
     std::stable_sort(updates.begin(), updates.end(), [](const Update &a, const Update &b) { return a.kind != b.kind ? a.kind < b.kind : a.name.localeAwareCompare(b.name) < 0; });
     remember();
-    if (Daemon::global()->offline()->updateTriggered() && prepared())
+    if (triggered && prepared())
         set(Restart);
     else
         set(count(true) + count(false) ? Available : UpToDate);
@@ -492,100 +499,180 @@ void Updater::hide(const QString &key, bool on)
         set(count(true) + count(false) ? Available : UpToDate);
 }
 
+// ---------------------------------------------------------------- what could not be downloaded
+
+QList<Update *> Updater::leftOut()
+{
+    QList<Update *> l;
+    for (auto &u : updates)
+        if (!u.hidden && !u.left.isEmpty())
+            l << &u;
+    return l;
+}
+QString Updater::leftOutTitle(const QList<Update *> &l)
+{
+    const int n = l.size(), security = std::count_if(l.cbegin(), l.cend(), [](const Update *u) { return u->kind == Update::Security; });
+    const auto text = QString("%1 %2 could not be downloaded").arg(n).arg(QString(security == n ? "security update" : "update") + (n == 1 ? "" : "s"));
+    return security && security < n ? text + QString(", %1 of them for security").arg(security) : text;
+}
+bool Updater::leftOutIsNew()
+{
+    QStringList now;
+    for (const auto *u : leftOut())
+        now << u->key + " " + u->version;
+    auto g = stateGroup();
+    const auto told = g.readEntry("Told", QStringList());
+    if (now.isEmpty() || now == told)
+        return false;
+    g.writeEntry("Told", now);
+    g.config()->syncNow();
+    return std::any_of(now.cbegin(), now.cend(), [&](const QString &u) { return !told.contains(u); });
+}
+/// The taskbar icon and the Control Panel are two programs, so the reasons are kept in a file. The next search on the Internet
+/// forgets them.
+void Updater::saveLeft()
+{
+    auto state = stateGroup(); // the file stays open as long as this is there
+    state.config()->deleteGroup("Left");
+    auto g = state.config()->group("Left");
+    for (const auto &u : std::as_const(updates))
+        if (!u.left.isEmpty())
+            g.writeEntry(u.key, QStringList{u.version, u.left, u.kind == Update::Security ? "security" : ""}); // the Action Center reads this too
+    g.config()->syncNow();
+}
+void Updater::readLeft()
+{
+    const auto g = stateGroup().config()->group("Left");
+    for (auto &u : updates) {
+        const auto l = g.readEntry(u.key, QStringList());
+        u.left = l.value(0) == u.version ? l.value(1) : QString();
+    }
+}
+
 // ---------------------------------------------------------------- the installation
 
+bool Updater::isReady(const Update &u) const
+{
+    return u.kind < Update::App && std::all_of(u.ids.cbegin(), u.ids.cend(), [this](const QString &id) { return m_ready.contains(id); });
+}
 bool Updater::prepared() const
 {
     bool any = false;
     for (const auto &u : updates)
-        if (!u.hidden && u.chosen && u.kind < Update::App) {
+        if (!u.hidden && u.chosen && u.left.isEmpty() && u.kind < Update::App) {
             any = true;
-            for (const auto &id : u.ids)
-                if (!m_ready.contains(id))
-                    return false;
+            if (!isReady(u))
+                return false;
         }
     return any;
 }
 void Updater::install() { work(true); }
 void Updater::prepare() { work(false); }
 
+void Updater::counted(bool plan)
+{
+    total = 0, number = 0;
+    for (const auto &u : std::as_const(updates))
+        if (!u.hidden && u.chosen && u.left.isEmpty() && (plan || u.kind < Update::App))
+            ++number, total += u.size;
+}
+
 void Updater::work(bool plan)
 {
     if (m_state == Checking || m_state == Working)
         return;
-    QStringList ids;
-    total = 0, number = 0;
-    for (const auto &u : std::as_const(updates))
-        if (!u.hidden && u.chosen && (plan || u.kind < Update::App)) {
-            ++number, total += u.size;
-            if (u.kind < Update::App)
-                ids << u.ids;
+    const bool ready = prepared();
+    bool packages = false;
+    for (auto &u : updates)
+        if (!u.hidden && u.chosen && u.kind < Update::App) {
+            packages = true;
+            if (!ready)
+                u.left.clear(); // a new try for all
         }
+    counted(plan);
     if (!number)
         return;
-    m_cancelled = m_needRestart = false;
-    error.clear(), errorText.clear(), m_code = 0;
+    m_cancelled = m_needRestart = m_planned = false;
+    error.clear(), errorText.clear(), m_nothing.clear(), m_code = 0;
     percent = 0;
     canCancel = true;
     phase = "Preparing to install...";
     set(Working);
-    if (ids.isEmpty())
+    if (!packages)
         return appsNow();
-    startPackageKit(this, [this, ids, plan](const QString &wrong) {
+    startPackageKit(this, [this, ready, plan](const QString &wrong) {
         if (!wrong.isEmpty())
             return fail("Updates were not installed", wrong, false);
         if (m_cancelled) {
             m_state = Unknown;
             return check(false);
         }
-        prepared() ? planNow(plan) : packagesNow(ids, plan);
+        ready ? planNow(plan) : packagesNow(plan);
     });
 }
 
-void Updater::packagesNow(const QStringList &ids, bool plan)
+void Updater::packagesNow(bool plan)
 {
-    phase = "Downloading updates...";
-    auto *t = Daemon::updatePackages(ids, Transaction::TransactionFlagOnlyTrusted | Transaction::TransactionFlagOnlyDownload);
-    m_running = t;
-    struct Key {
-        Transaction::SigType type;
-        QString id, package, source, owner, print;
+    QList<int> which;
+    QList<PackageDownload::Part> parts;
+    for (int i = 0; i < updates.size(); ++i)
+        if (const auto &u = updates[i]; !u.hidden && u.chosen && u.kind < Update::App)
+            which << i, parts << PackageDownload::Part{u.title(), u.ids};
+    QHash<QString, qint64> sizes;
+    for (const auto &f : std::as_const(m_found))
+        sizes.insert(f.id, f.size);
+    auto *d = new PackageDownload(parts, sizes, this);
+    m_download = d;
+    downloading = true;
+    const auto take = [this, d, which, plan] {
+        for (int i = 0; i < which.size(); ++i)
+            updates[which[i]].left = d->parts[i].left;
+        counted(plan);
     };
-    auto keys = std::make_shared<QList<Key>>();
-    connect(t, &Transaction::percentageChanged, this, [this, t] {
-        percent = t->percentage() > 100 ? -1 : int(t->percentage());
+    const auto say = [this, take](bool searching) {
+        take();
+        phase = searching ? "Looking for the updates that can't be downloaded..." : "Downloading updates...";
+        Q_EMIT progress();
+    };
+    say(false);
+    connect(d, &PackageDownload::searching, this, say);
+    connect(d, &PackageDownload::progress, this, [this](int p, bool c) {
+        percent = p, canCancel = c;
         Q_EMIT progress();
     });
-    connect(t, &Transaction::allowCancelChanged, this, [this, t] {
-        canCancel = t->allowCancel();
-        Q_EMIT progress();
-    });
-    connect(t, &Transaction::errorCode, this, [this](Transaction::Error e, const QString &d) { m_code = e, errorText = d; });
-    connect(t, &Transaction::repoSignatureRequired, this, [keys](const QString &package, const QString &source, const QString &, const QString &owner, const QString &id, const QString &print, const QString &, Transaction::SigType type) { *keys << Key{type, id, package, source, owner, print}; });
-    connect(t, &Transaction::eulaRequired, this, [this](const QString &id) { m_eula << id; });
-    connect(t, &Transaction::finished, this, [this, ids, plan, keys](Transaction::Exit e) {
-        if (m_cancelled || e == Transaction::ExitCancelled) {
+    connect(d, &PackageDownload::newKey, this, &Updater::newKey);
+    connect(d, &PackageDownload::finished, this, [this, d, take, plan](PackageDownload::Result r) {
+        d->deleteLater();
+        downloading = false;
+        m_code = d->code;
+        if (r == PackageDownload::Cancelled) {
             m_state = Unknown;
             return check(false);
         }
-        if (!m_eula.isEmpty()) { // the words are shown by the package's own program later
-            auto *a = Daemon::acceptEula(m_eula.takeFirst());
-            connect(a, &Transaction::finished, this, [this, ids, plan] { packagesNow(ids, plan); });
-            return;
+        if (r == PackageDownload::Failed) {
+            readLeft();
+            return fail("Updates were not installed", d->error, false);
         }
-        if (!keys->isEmpty()) {
-            const auto k = keys->first();
-            Q_EMIT newKey(k.source, k.owner, k.print, [this, k, ids, plan](bool yes) {
-                if (!yes)
-                    return fail("Updates were not installed", "The key of " + k.source + " was not accepted.", false);
-                auto *s = Daemon::installSignature(k.type, k.id, k.package);
-                connect(s, &Transaction::finished, this, [this, ids, plan](Transaction::Exit x) { x == Transaction::ExitSuccess ? packagesNow(ids, plan) : fail("Updates were not installed", "The key could not be saved.", false); });
-            });
-            return;
-        }
-        if (e != Transaction::ExitSuccess)
-            return fail("Updates were not installed", errorText, false);
-        m_ready = ids;
+        take();
+        saveLeft();
+        if (r == PackageDownload::Done)
+            return packagesReady(d->ids(), plan);
+        // apps and firmware have sources of their own
+        m_nothing = d->error;
+        if (plan && std::any_of(updates.cbegin(), updates.cend(), [](const Update &u) { return !u.hidden && u.chosen && u.kind >= Update::App; }))
+            return appsNow();
+        fail("Updates were not installed", m_nothing, false);
+    });
+    d->start();
+}
+
+/// PackageKit installs what it has ready. That must be what was downloaded now, not less and not more.
+void Updater::packagesReady(const QStringList &ids, bool plan)
+{
+    Bus{"org.freedesktop.PackageKit", "/org/freedesktop/PackageKit"}.later(this, "org.freedesktop.PackageKit.Offline", "GetPrepared", {}, [this, ids, plan](const QDBusMessage &m) {
+        m_ready = m.type() == QDBusMessage::ReplyMessage ? m.arguments().value(0).toStringList() : QStringList();
+        if (QSet<QString>(ids.cbegin(), ids.cend()) != QSet<QString>(m_ready.cbegin(), m_ready.cend()))
+            return fail("Updates were not installed", "The update service has other packages ready than the chosen ones.", false);
         planNow(plan);
     });
 }
@@ -606,7 +693,7 @@ void Updater::planNow(bool plan)
         w->deleteLater();
         if (w->isError())
             return fail("Updates were not installed", w->error().message(), false);
-        m_needRestart = true;
+        m_needRestart = m_planned = true;
         appsNow();
     });
 }
@@ -640,6 +727,8 @@ void Updater::appsNow()
             m_state = Unknown;
             return check(false);
         }
+        if (code && !m_nothing.isEmpty())
+            return fail("Updates were not installed", m_nothing, false);
         if (code)
             return fail("Some updates were not installed", out->section('\n', -4).trimmed(), false);
         firmwareNow();
@@ -701,7 +790,7 @@ void Updater::finish()
     const auto now = QDateTime::currentDateTime().toString(Qt::ISODate);
     bool atOnce = false;
     for (const auto &u : updates + m_done)
-        if ((u.chosen && !u.hidden) || m_done.contains(u)) {
+        if (u.kind < Update::App ? m_planned && isReady(u) : (u.chosen && !u.hidden) || m_done.contains(u)) {
             const bool waits = u.kind < Update::App;
             atOnce |= !waits;
             l << QJsonObject{{"title", u.title()}, {"kind", int(u.kind)}, {"important", u.important()}, {"time", now}, {"state", waits ? "waiting" : "done"}, {"text", u.text}, {"summary", u.summary}, {"packages", QJsonArray::fromStringList(u.packages)}, {"icon", u.icon}, {"links", QJsonArray::fromStringList(u.links)}};
@@ -726,8 +815,8 @@ void Updater::cancel()
     canCancel = false;
     phase = "Stopping...";
     Q_EMIT progress();
-    if (m_running)
-        m_running->cancel();
+    if (m_download)
+        m_download->cancel();
     if (m_process)
         m_process->terminate();
 }

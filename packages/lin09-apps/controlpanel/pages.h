@@ -2,6 +2,7 @@
 // The pages that Lin09 has written itself
 #pragma once
 #include "panel.h"
+#include <QImage>
 #include <QListWidget>
 #include <QPushButton>
 
@@ -88,6 +89,17 @@ void offerVaultPassword(QWidget *window);
 
 /// Runs a script in the desktop (plasmashell); what it prints comes back.
 QString desktopScript(const QString &script);
+
+/// What lies on the desktop, see the page "Desktop Background"
+struct Background {
+    QStringList pictures; ///< more than one: a slide show
+    QColor color;
+    int every = 1800, position = 2; ///< seconds; the numbers of Qt's Image.fillMode
+    bool shuffle = false;
+};
+Background backgroundNow();
+/// How it looks on a screen with these pixels when everything is shown at that scale
+QImage backgroundPicture(const Background &b, const QSize &screen, qreal scale);
 
 /// The round sign at the right of something that unfolds
 void paintFold(QPainter *p, const QPointF &middle, bool open, bool dark);

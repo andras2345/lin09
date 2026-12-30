@@ -264,6 +264,11 @@ private:
         }
         }
         add(b);
+        if (const auto left = m_u->leftOut(); !left.isEmpty() && (state == Updater::Available || state == Updater::Restart)) {
+            gap(10);
+            add(leftBox(left));
+            m_u->leftOutIsNew(); // it is told here, so the taskbar needs no notice
+        }
         gap(14);
         auto *g = new QGridLayout;
         g->setHorizontalSpacing(16);
@@ -285,6 +290,21 @@ private:
         if (!m_flathub && !findProgram("flatpak").isEmpty())
             add(new NoteBox("Get apps from Flathub, and updates for them.", new Link("Find out more", nullptr, [this] { flathub(); })));
         stretch();
+    }
+    /// What could not be downloaded, and why
+    StatusBox *leftBox(const QList<Update *> &left)
+    {
+        const bool security = left.first()->kind == Update::Security;
+        auto *b = new StatusBox(security ? StatusBox::Bad : StatusBox::Look, icon(security ? "security-low" : "security-medium"));
+        b->body->addWidget(label(Updater::leftOutTitle(left), 1.28, blue()));
+        for (const auto *u : left.first(qMin<qsizetype>(left.size(), 3)))
+            b->body->addWidget(label("<b>" + u->title().toHtmlEscaped() + "</b><br>" + u->left.toHtmlEscaped()));
+        const bool others = std::any_of(m_u->updates.cbegin(), m_u->updates.cend(), [](const Update &u) { return u.left.isEmpty() && !u.hidden; });
+        b->body->addWidget(label(QString(others ? "The other updates are not affected. " : "") + "Lin09 tries again at the next check for updates."));
+        auto *l = new Link(left.size() > 3 ? QString("Show all %1").arg(plural(left.size(), "update")) : "Show details", nullptr, [this, important = left.first()->important()] { m_panel->go(important ? "update?important" : "update?optional"); });
+        l->wrap = false;
+        b->body->addWidget(l, 0, Qt::AlignLeft);
+        return b;
     }
     void bar(StatusBox *b)
     {
@@ -309,20 +329,21 @@ private:
         else if (m_words)
             m_words->setText(m_u->phase.startsWith("Downloading") ? QString("Downloading %1 (%2 total%3)").arg(plural(m_u->number, "update"), sizeText(m_u->total), m_u->percent > 0 ? QString(", %1% complete").arg(m_u->percent) : QString()) : m_u->phase);
         if (m_stop)
-            m_stop->setEnabled(m_u->canCancel), m_stop->setText(m_u->phase.startsWith("Downloading") ? "Stop download" : "Stop installation");
+            m_stop->setEnabled(m_u->canCancel), m_stop->setText(m_u->downloading ? "Stop download" : "Stop installation");
     }
     void chosen()
     {
         int a = 0, o = 0;
         qint64 size = 0;
         bool restart = false;
+        const bool ready = m_u->prepared(); // then those that could not be downloaded are not installed now
         for (auto *u : m_u->list(true))
-            if (u->chosen)
+            if (u->chosen && !(ready && !u->left.isEmpty()))
                 ++a, size += u->size, restart |= u->restart();
         for (auto *u : m_u->list(false))
-            if (u->chosen)
+            if (u->chosen && !(ready && !u->left.isEmpty()))
                 ++o, size += u->size, restart |= u->restart();
-        const QString z = m_u->prepared() && !o ? QStringLiteral(", ready to install") : size ? ", " + sizeText(size) : QString();
+        const QString z = ready && !o ? QStringLiteral(", ready to install") : size ? ", " + sizeText(size) : QString();
         m_sum->setText(a + o == 0 ? "No updates selected" : a && o ? QString("%1 important and %2 optional updates selected%3").arg(a).arg(o).arg(z) : QString("%1 %2 update%3 selected%4").arg(a + o).arg(a ? "important" : "optional", a + o == 1 ? "" : "s", z));
         m_more->setText(restart ? "Your computer will need to restart once." : QString());
         m_install->setEnabled(a + o);
@@ -544,6 +565,8 @@ private:
     void details(const Update &u)
     {
         QStringList f;
+        if (!u.left.isEmpty())
+            f << "<b>This update was left out.</b> " + u.left.toHtmlEscaped();
         if (u.date.isValid())
             f << "Published: " + dateText(u.date);
         if (u.size)
@@ -570,7 +593,9 @@ private:
             i->setFlags(Qt::ItemIsEnabled | Qt::ItemIsSelectable | Qt::ItemIsUserCheckable | Qt::ItemNeverHasChildren);
             i->setCheckState(0, m_what != Hidden && u.chosen ? Qt::Checked : Qt::Unchecked);
             i->setTextAlignment(1, Qt::AlignRight | Qt::AlignVCenter);
-            i->setToolTip(0, u.title());
+            i->setToolTip(0, u.title() + (u.left.isEmpty() ? QString() : "\n" + u.left));
+            if (!u.left.isEmpty())
+                i->setIcon(0, icon(u.kind == Update::Security ? "security-low" : "security-medium"));
         }
         for (auto i = groups.cbegin(); i != groups.cend(); ++i) {
             auto *g = i.value();
@@ -613,6 +638,18 @@ private:
             return;
         }
         m_about->addWidget(label(u->title(), 1.1, blue()));
+        if (!u->left.isEmpty()) {
+            auto *h = new QHBoxLayout;
+            h->setSpacing(7);
+            auto *sign = new QLabel;
+            sign->setPixmap(icon(u->kind == Update::Security ? "security-low" : "security-medium").pixmap(QSize(16, 16), qApp->devicePixelRatio()));
+            h->addWidget(sign, 0, Qt::AlignTop);
+            h->addWidget(label("<b>This update was left out.</b><br>" + u->left.toHtmlEscaped() + "<br>Lin09 tries again at the next check for updates."), 1);
+            auto *w = new QWidget;
+            h->setContentsMargins(0, 0, 0, 0);
+            w->setLayout(h);
+            m_about->addWidget(w);
+        }
         QString t = plain(u->text);
         if (t.size() > 700)
             t = t.left(700).section(' ', 0, -2) + "...";

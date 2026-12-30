@@ -3,6 +3,7 @@
 #include "look.h"
 #include "pages.h"
 #include "propertysheet.h"
+#include "screenpicture.h"
 #include "system.h"
 #include <KConfigGroup>
 #include <KScreen/Config>
@@ -649,51 +650,9 @@ private:
     QPushButton *m_apply;
     bool m_changed = false;
 };
+}
 
 // ---------------------------------------------------------------- the size of text
-
-/// A window with text in it, as large as it will be
-class Preview : public QWidget
-{
-public:
-    Preview() { setFixedSize(236, 142); }
-    void show(qreal scale) { m_scale = scale, update(); }
-
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        QPainter p(this);
-        p.setRenderHint(QPainter::Antialiasing);
-        QLinearGradient sky(0, 0, width(), height());
-        sky.setColorAt(0, QColor(0x2a, 0x7f, 0xb8)), sky.setColorAt(.6, QColor(0x5f, 0xb7, 0xd9)), sky.setColorAt(1, QColor(0x2d, 0x8f, 0x8d));
-        p.setPen(QColor(0x7c, 0x8a, 0x9a));
-        p.setBrush(sky);
-        p.drawRect(QRectF(rect()).adjusted(.5, .5, -.5, -.5));
-        p.setClipRect(rect().adjusted(1, 1, -1, -1));
-        p.scale(m_scale, m_scale);
-        const QRectF w(18, 14, 150, 92);
-        p.setPen(QColor(0, 0, 0, 90));
-        p.setBrush(QColor(0xcf, 0xe3, 0xf6, 230));
-        p.drawRoundedRect(w, 4, 4);
-        p.setPen(QColor(0x9a, 0xb4, 0xcd));
-        p.setBrush(Qt::white);
-        p.drawRect(w.adjusted(4, 15, -4, -4));
-        QFont f = font();
-        f.setPixelSize(9);
-        p.setFont(f);
-        p.setPen(Qt::black);
-        p.drawText(QRectF(w.x() + 6, w.y() + 1, 100, 14), Qt::AlignVCenter, "Letter - Notepad");
-        p.setPen(Qt::NoPen);
-        p.setBrush(QColor(0xd0, 0x5a, 0x45));
-        p.drawRoundedRect(QRectF(w.right() - 22, w.y() + 1, 18, 9), 2, 2);
-        p.setPen(Qt::black);
-        p.drawText(w.adjusted(9, 20, -8, -6), Qt::TextWordWrap, "This is how large text and other items will be on your screen.");
-    }
-
-private:
-    qreal m_scale = 1;
-};
-}
 
 static PageView *sizePage(Panel *panel)
 {
@@ -728,8 +687,13 @@ static PageView *sizePage(Panel *panel)
     auto *h = new QHBoxLayout;
     auto *left = new QVBoxLayout;
     left->setSpacing(10);
-    auto *preview = new Preview;
-    h->addLayout(left), h->addSpacing(30), h->addWidget(preview, 0, Qt::AlignTop), h->addStretch(1);
+    auto *preview = new ScreenPicture;
+    auto *right = new QVBoxLayout;
+    right->setSpacing(6);
+    right->addWidget(preview);
+    right->addWidget(label("Point to a place in the picture to see it in its real size.", 1, QColor(0x6d6d6d)));
+    right->addStretch(1);
+    h->addLayout(left), h->addSpacing(24), h->addLayout(right, 1);
     struct Size {
         qreal scale;
         const char *name;
@@ -741,7 +705,7 @@ static PageView *sizePage(Panel *panel)
         r->setProperty("scale", z.scale);
         QObject::connect(r, &QRadioButton::toggled, preview, [preview, r](bool yes) {
             if (yes)
-                preview->show(r->property("scale").toReal());
+                preview->setScale(r->property("scale").toReal());
         });
         left->addWidget(r);
         radios << r;
@@ -750,7 +714,7 @@ static PageView *sizePage(Panel *panel)
     left->addWidget(custom);
     QObject::connect(custom, &QRadioButton::toggled, preview, [=](bool yes) {
         if (yes)
-            preview->show(custom->property("scale").toReal());
+            preview->setScale(custom->property("scale").toReal());
     });
     left->addStretch(1);
     s->add(h);
@@ -758,11 +722,15 @@ static PageView *sizePage(Panel *panel)
     const auto fill = [=] {
         const auto o = on[which->currentIndex()];
         const auto size = o->rotation() == Output::Left || o->rotation() == Output::Right ? pixels(o).transposed() : pixels(o);
+        preview->setDisplay(size, o->priority() == 1);
         bool found = false;
+        QList<qreal> all;
         for (auto *r : radios) {
             const qreal z = r->property("scale").toReal();
             const bool fits = z == 1 || (size.width() / z >= 960 && size.height() / z >= 600);
             r->setVisible(fits || qAbs(o->scale() - z) < .01);
+            if (fits)
+                all << z;
             if (qAbs(o->scale() - z) < .01)
                 r->setChecked(true), found = true;
         }
@@ -771,6 +739,7 @@ static PageView *sizePage(Panel *panel)
         custom->setVisible(!found);
         if (!found)
             custom->setChecked(true);
+        preview->prepare(all);
         apply->setEnabled(false);
     };
     fill();

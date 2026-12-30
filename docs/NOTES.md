@@ -32,12 +32,14 @@ Things that are not visible in the code and took time to find out. Versions: Qt 
 - When a pinned program starts or ends, the task model takes its row away and puts another one there, in several steps. `TaskButton.qml` waits a moment before it moves its neighbors.
 - `KFilePlacesModel` reports a drive that is in use twice: `teardownDone` with an error, then `errorMessage` with the names of the programs. Solid shows the inside of an encrypted stick as a drive of its own.
 - `KFilePlacesModel` lists neither disc drives without a disc nor cameras. `Drives::list()` in the Explorer asks Solid for them.
+- KDE's system tray takes the one-color version of a program's sign (`NAME-symbolic`) if there is one, and Kirigami paints it in the color of the text: `ink` in `Cell.qml` is white on the taskbar and dark in the window behind the arrow. A picture that a program sends itself can't be colored that way. `Shell.onLight()` turns white ones into their negative for that window.
 
 ## Settings
 
 - `replaced()` in `packages/lin09-apps/controlpanel/catalog.cpp` names the page of our own for each settings page of KDE that Lin09 has replaced. What KDE adds later turns up under "More Settings" by itself. `lin09-controlpanel --modules` lists all of them.
 - The windows with OK, Cancel and Apply are pages of `lin09-properties`, built with `lib/propertysheet.h`. Call `whenSaved()` after all controls exist, because it looks for them.
 - A `KConfigGroup` made from a plain `KConfig *` does not keep the file open. Keep a `KSharedConfigPtr` beside it.
+- The picture on the page "Make it easier to read what's on your screen" (`controlpanel/screenpicture.cpp`) is the whole desktop, painted with every pixel that the display has and then reduced. Windows and glass come from the functions that also paint the real ones. The taskbar, the gadgets and the places of the icons are painted again after `lin09-shell`: change both.
 - What only an administrator may change goes through `lin09-settings-helper` or `lin09-accounts-helper`, with an action of polkit each.
 - `lin09-uac` asks for the password. `polkit-kde` stays installed, because `plasma-workspace` needs it, but its unit starts `lin09-uac`. That one also answers at `/org/kde/Polkit1AuthAgent`, where KDE's libraries ask.
 - `05-lin09-uac.rules` decides when an administrator is asked. The level of the slider is in a file of its own, which `lin09-uac-level` writes.
@@ -82,6 +84,10 @@ Things that are not visible in the code and took time to find out. Versions: Qt 
 - Don't open a window inside a signal of a PackageKit transaction.
 - PackageKit asks for a password only if the program has set the hint `interactive=true`: call `packagesMayAsk()` in `lib/system.h` first. Otherwise it refuses at once, with "Failed to obtain authentication". `pkcon -y` sets the hint to "no". Only a test in the user's own session on an installed system shows this.
 - PackageKit answers only after it has read all package lists, and the first time it also downloads them. systemd would end it after 45 seconds, and its Qt library gives up after 25. So `lin09-desktop` gives the service ten minutes, and programs call `startPackageKit()` before anything else.
+- PackageKit stops at the first package that it can't download. It doesn't say which one that was, and a failed download, a wrong checksum and a full drive give the same error. `updater/download.cpp` finds the updates in question by trying them alone, leaves them out with everything that needs them, and downloads the rest as a whole. The offline update installs exactly the packages of the last successful download.
+- PackageKit's list of updates also has packages that are new on the computer. `UpdatePackages` passes over them without an error, unless another update of the same call needs them. So such an update is left out together with the one that brings it.
+- An empty list for PackageKit's `UpdatePackages` means all updates, not none.
+- An unfinished download leaves a part of the file in PackageKit's cache, or an empty file. A package is there only if its size is right.
 - The build container has more packages than the machine that builds for the update site. To find a missing `BuildRequires`, build in a fresh `fedora:45` container.
 - The newest entry in the changelog of a package is the text that Lin09 Update shows for its update, so write it for people who only use Lin09. The entry of `lin09-release` comes first and stands for the whole build. `scripts/update-texts.py` puts the texts on the update site.
 - The line `- Part of KB1001001` in that entry names the update of Lin09 that the package belongs to. Every update needs its article `docs/updates/KB1001001.md`: `update-texts.py` makes the address for "More information" from it and stops without it. The numbers are the version (10), the build (01) and the update for this build (001). Lin09 Update reads the number from the addresses, and its history reads it from the changelogs of the installed packages.

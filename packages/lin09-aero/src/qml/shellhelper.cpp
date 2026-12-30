@@ -32,6 +32,7 @@
 #include <QStandardPaths>
 #include <QTimer>
 #include <QTimeZone>
+#include <algorithm>
 #include <memory>
 
 using namespace Qt::StringLiterals;
@@ -88,6 +89,32 @@ QColor ShellHelper::iconColor(const QVariant &v) const
     QColor c = QColor::fromRgbF(r[best] / weight[best], g[best] / weight[best], b[best] / weight[best]);
     // light and vivid, so it shines through the glass
     return QColor::fromHsvF(c.hsvHueF(), qMin(1., c.hsvSaturationF() * .85), qMax(.96, c.valueF()));
+}
+
+QVariant ShellHelper::onLight(const QVariant &icon, const QColor &ink) const
+{
+    QImage img = icon.value<QIcon>().pixmap(QSize(16, 16), qApp->devicePixelRatio()).toImage().convertToFormat(QImage::Format_ARGB32);
+    const auto alpha = [&img](int x, int y) { return img.valid(x, y) ? qAlpha(img.pixel(x, y)) / 255. : 0.; };
+    qreal area = 0, white = 0, edge = 0, whiteEdge = 0;
+    for (int y = 0; y < img.height(); ++y)
+        for (int x = 0; x < img.width(); ++x) {
+            const QRgb c = img.pixel(x, y);
+            const qreal a = alpha(x, y), open = a * (4 - alpha(x - 1, y) - alpha(x + 1, y) - alpha(x, y - 1) - alpha(x, y + 1));
+            const qreal w = std::clamp((std::min({qRed(c), qGreen(c), qBlue(c)}) - 150) / 60., 0., 1.);
+            area += a, edge += open;
+            white += a * w, whiteEdge += open * w;
+        }
+    if (white <= area * .6 || whiteEdge <= edge * .6)
+        return icon;
+    for (int y = 0; y < img.height(); ++y)
+        for (int x = 0; x < img.width(); ++x) {
+            const QRgb c = img.pixel(x, y);
+            const int high = std::max({qRed(c), qGreen(c), qBlue(c), 1}), low = std::min({qRed(c), qGreen(c), qBlue(c)});
+            const qreal grey = std::max(0., 1 - 2. * (high - low) / high);
+            const auto turned = [grey, high](int now, int dark) { return qRound(now * (1 - grey) + (dark + (255 - dark) * (255 - high) / 255.) * grey); };
+            img.setPixel(x, y, qRgba(turned(qRed(c), ink.red()), turned(qGreen(c), ink.green()), turned(qBlue(c), ink.blue()), qAlpha(c)));
+        }
+    return QIcon(QPixmap::fromImage(img));
 }
 
 static KService::Ptr serviceFor(const QUrl &launcher)

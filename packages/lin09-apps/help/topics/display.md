@@ -2,7 +2,7 @@
 <!-- Settings: display resolution scale dpi larger smaller text monitor second screen projector night light refresh rate rotate -->
 Open [Display](settings:display).
 
-- **Scale** makes text and pictures larger or smaller. 100% is the normal size. For very sharp screens 150% or 200% fits better.
+- **Scale** makes text and pictures larger or smaller. 100% is the normal size. For very sharp screens 150% or 200% fits better. A picture shows what your own screen looks like with each size. Point to a place in it to see that place in its real size.
 - **Resolution** should stay at the recommended value. Others look blurred on flat screens.
 - **Refresh rate** makes movements smoother if the screen allows more.
 - **Orientation** turns the picture.

@@ -121,6 +121,12 @@ PlasmoidItem {
                 }
             }
         }
-        function openPicture() { Shell.command("lin09-photoviewer", [String(root.files[root.order[root.current]])]); }
+        function openPicture() {
+            const file = root.files[root.order[root.current]];
+            if (Shell.exists("org.lin09.photoviewer")) // it can be turned off
+                Shell.command("lin09-photoviewer", [String(file)]);
+            else
+                Shell.open(file);
+        }
     }
 }

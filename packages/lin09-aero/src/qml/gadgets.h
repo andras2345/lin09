@@ -40,6 +40,7 @@ public:
 public Q_SLOTS: // for the window with all gadgets, at /Gadgets of org.kde.plasmashell
     Q_SCRIPTABLE bool Add(const QString &plugin); ///< to a free place at the right side of the desktop
     Q_SCRIPTABLE void Remove(const QString &plugin);
+    Q_SCRIPTABLE void Check(); ///< Lin09's own gadgets were uninstalled or installed
 
 protected:
     bool eventFilter(QObject *o, QEvent *e) override;

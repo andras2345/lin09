@@ -94,8 +94,40 @@ static void end(Progress *p, const About &a, bool good, const QString &why)
     if (good) {
         installed(a, " is installed");
     } else if (!noPassword(why)) {
-        error(nullptr, heading, a.name + " could not be installed", why);
+        error(nullptr, heading, a.name + " could not be installed", plainError(why));
     }
+}
+
+static void installNow(const QString &file, const About &a, const QPointer<Progress> &still, int tries = 0)
+{
+    const auto waits = [still] {
+        if (still)
+            still->set(101, "Waiting for another program to finish...");
+    };
+    const auto work = [=] {
+        packagesMayAsk();
+        auto *t = Daemon::installFiles({file}, Transaction::TransactionFlagNone);
+        auto why = std::make_shared<QString>();
+        QObject::connect(t, &Transaction::percentageChanged, qApp, [t, still] {
+            if (still)
+                still->set(t->percentage(), t->status() == Transaction::StatusDownload ? "Downloading what it needs..." : "Installing...");
+        });
+        QObject::connect(t, &Transaction::errorCode, qApp, [why](Transaction::Error, const QString &d) { *why = d; });
+        QObject::connect(t, &Transaction::finished, qApp, [=](Transaction::Exit e) {
+            const auto over = [=] {
+                if (e == Transaction::ExitSuccess || noPassword(*why) || tries > 100)
+                    return end(still, a, e == Transaction::ExitSuccess, *why);
+                wakePackageKit(qApp, *why, [=](bool again) { again ? installNow(file, a, still, tries + 1) : end(still, a, false, *why); }, waits);
+            };
+            QMetaObject::invokeMethod(qApp, over, Qt::QueuedConnection);
+        });
+    };
+    startPackageKit(qApp, [=](const QString &wrong) {
+        if (!wrong.isEmpty())
+            return end(still, a, false, wrong);
+        // when PackageKit sees no packages, it only says that the installation failed, and sees them again after that
+        wakePackageKit(qApp, {}, [work](bool) { work(); }, waits);
+    });
 }
 
 static void installPackage(const QString &file)
@@ -143,22 +175,7 @@ static void installPackage(const QString &file)
     }
     auto *p = new Progress("Installing " + a.name);
     p->show();
-    const QPointer<Progress> still(p);
-    startPackageKit(qApp, [still, a, file](const QString &wrong) {
-        if (!wrong.isEmpty())
-            return end(still, a, false, wrong);
-        packagesMayAsk();
-        auto *t = Daemon::installFiles({file}, Transaction::TransactionFlagNone);
-        auto why = std::make_shared<QString>();
-        QObject::connect(t, &Transaction::percentageChanged, qApp, [t, still] {
-            if (still)
-                still->set(t->percentage(), t->status() == Transaction::StatusDownload ? "Downloading what it needs..." : "Installing...");
-        });
-        QObject::connect(t, &Transaction::errorCode, qApp, [why](Transaction::Error, const QString &d) { *why = d; });
-        QObject::connect(t, &Transaction::finished, qApp, [still, a, why](Transaction::Exit e) {
-            QMetaObject::invokeMethod(qApp, [still, a, why, e] { end(still, a, e == Transaction::ExitSuccess, *why); }, Qt::QueuedConnection);
-        });
-    });
+    installNow(file, a, p);
 }
 
 static void installRef(const QString &file)

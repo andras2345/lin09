@@ -748,7 +748,8 @@ public:
         };
         button("Scan for hardware changes", [this] { refresh(); });
         m_show = button("Properties", [this] { properties(); });
-        button("Update firmware", [this] { m_panel->go("update/3"); });
+        button("Update driver", [this] { m_panel->go("drivers"); });
+        button("Update firmware", [this] { m_panel->go("update?check"); });
         bar->addStretch();
         bar->addHelp("devices");
         v->addWidget(bar);
@@ -764,11 +765,16 @@ public:
         QObject::connect(m_tree, &QTreeWidget::itemSelectionChanged, this, [this] { m_show->setEnabled(part()); });
         QObject::connect(m_tree, &QWidget::customContextMenuRequested, this, [this](const QPoint &p) {
             QMenu m;
-            if (m_tree->itemAt(p) && part()) {
-                m.setDefaultAction(m.addAction("Properties", this, [this] { properties(); }));
+            const bool one = m_tree->itemAt(p) && part();
+            if (one) {
+                m.addAction("Update Driver Software...", this, [this] { m_panel->go("drivers"); });
                 m.addSeparator();
             }
             m.addAction("Scan for hardware changes", this, [this] { refresh(); });
+            if (one) {
+                m.addSeparator();
+                m.setDefaultAction(m.addAction("Properties", this, [this] { properties(); }));
+            }
             m.exec(m_tree->viewport()->mapToGlobal(p));
         });
         refresh();
@@ -851,6 +857,15 @@ private:
         row(g, "Location", p.place);
         row(g, "Device status", p.noDriver ? "No driver is in use for this device.\nIt may start to work after an update of Lin09." : "This device is working properly.");
         g->setRowStretch(g->rowCount(), 1);
+        bool other = false;
+        const auto otherDriver = [&](QGridLayout *g) {
+            auto *b = new QPushButton("Update Driver...");
+            connect(b, &QPushButton::clicked, &d, [&] {
+                other = true;
+                d.reject();
+            });
+            g->addWidget(b, g->rowCount(), 0, 1, 2, Qt::AlignLeft);
+        };
         if (!p.driver.isEmpty()) {
             auto *t = page("Driver");
             const auto info = plainText("modinfo", {p.driver.section(',', 0, 0)});
@@ -867,6 +882,7 @@ private:
             row(t, "File", info.isEmpty() ? "Part of the kernel" : field("filename:"));
             row(t, "Version", "Linux " + QSysInfo::kernelVersion());
             t->setRowStretch(t->rowCount(), 1);
+            otherDriver(t);
         }
         if (!p.more.isEmpty() || !p.id.isEmpty()) {
             auto *t = page("Details");
@@ -879,6 +895,8 @@ private:
         d.addButton("OK", true);
         d.setMinimumWidth(430);
         d.choose();
+        if (other)
+            m_panel->go("drivers");
     }
     QTreeWidget *m_tree;
     QAction *m_show;

@@ -3,7 +3,11 @@
 #include "system.h"
 #include <PackageKit/Daemon>
 #include <PackageKit/Transaction>
+#include <QDBusServiceWatcher>
+#include <QTimer>
+#include <fcntl.h>
 #include <memory>
+#include <unistd.h>
 
 using PackageKit::Daemon;
 using PackageKit::Transaction;
@@ -21,13 +25,8 @@ public:
 
     Change(QObject *context, bool install, const QStringList &names, const Progress &progress, const Then &then) : QObject(context), m_install(install), m_names(names), m_progress(progress), m_then(then)
     {
-        tell(0, install ? "Looking for the newest version" : "Looking for what belongs to it");
-        startPackageKit(this, [this](const QString &wrong) {
-            if (!wrong.isEmpty())
-                return end(wrong);
-            packagesMayAsk();
-            find(true);
-        });
+        packagesMayAsk();
+        begin();
     }
 
 private:
@@ -44,7 +43,7 @@ private:
     {
         const auto then = m_then;
         deleteLater();
-        then(error);
+        then(plainError(error));
     }
     /// Calls @p then once PackageKit has finished and tidied up. The next step must not begin inside its own signal.
     void after(Transaction *t, std::function<void(int error, const QString &why)> then)
@@ -58,23 +57,53 @@ private:
             QMetaObject::invokeMethod(this, [code, why, then] { then(*code, *why); }, Qt::QueuedConnection);
         });
     }
+    /// After a failure, or when nothing was found: all begins again if another program was changing packages. Otherwise it goes on with @p then.
+    void orAgain(const QString &why, std::function<void()> then)
+    {
+        if (++m_tries > 100)
+            return then();
+        wakePackageKit(this, why, [this, then](bool again) { again ? begin() : then(); }, [this] { tell(0, "Waiting for another program to finish"); });
+    }
+    /// Asks PackageKit something that changes no packages, again when other work keeps it from answering in time
+    void ask(std::function<Transaction *()> question, std::function<void(int error, const QString &why)> then, int times = 3)
+    {
+        startPackageKit(this, [=, this](const QString &wrong) {
+            if (!wrong.isEmpty())
+                return end(wrong);
+            after(question(), [=, this](int error, const QString &why) {
+                if (othersWork(why))
+                    return orAgain(why, [this, why] { end(why); });
+                if (!noAnswer(why))
+                    return then(error, why);
+                times > 1 ? ask(question, then, times - 1) : end(why);
+            });
+        });
+    }
+    void begin()
+    {
+        tell(0, m_install ? "Looking for the newest version" : "Looking for what belongs to it");
+        find(true);
+    }
     /// PackageKit's own names for packages
     void resolve(const QStringList &names, Transaction::Filters filters, const Found &then)
     {
-        auto *t = Daemon::resolve(names, filters);
         auto ids = std::make_shared<QMap<QString, QString>>();
-        connect(t, &Transaction::package, this, [ids, names](Transaction::Info, const QString &id, const QString &) {
-            if (const auto name = Daemon::packageName(id); names.contains(name))
-                ids->insert(name, id);
-        });
-        after(t, [ids, then](int, const QString &why) { then(*ids, why); });
+        const auto question = [this, names, filters, ids] {
+            auto *t = Daemon::resolve(names, filters);
+            connect(t, &Transaction::package, this, [ids, names](Transaction::Info, const QString &id, const QString &) {
+                if (const auto name = Daemon::packageName(id); names.contains(name))
+                    ids->insert(name, id);
+            });
+            return t;
+        };
+        ask(question, [ids, then](int, const QString &why) { then(*ids, why); });
     }
     /// @p mayLoad: a new system has no lists of packages yet. It says so only by finding nothing.
     void find(bool mayLoad)
     {
         resolve(m_names, Transaction::FilterInstalled, [this, mayLoad](const auto &there, const QString &) {
             if (!m_install)
-                return there.isEmpty() ? end({}) : change(there.values(), false);
+                return there.isEmpty() ? orAgain({}, [this] { end({}); }) : change(there.values(), false);
             QStringList wanted;
             for (const auto &n : m_names)
                 if (!there.contains(n))
@@ -88,14 +117,14 @@ private:
                     return load(false);
                 for (const auto &n : wanted)
                     if (!ids.contains(n))
-                        return end(why.isEmpty() ? "Fedora does not offer the package \"" + n + "\" at the moment. Check the internet connection and try again." : why);
+                        return end(why.isEmpty() ? "The package \"" + n + "\" is not offered at the moment. Check the internet connection and try again." : why);
             });
         });
     }
     void load(bool again)
     {
         tell(0, "Downloading the list of programs");
-        after(Daemon::refreshCache(again), [this](int error, const QString &why) { error < 0 ? find(false) : end(why.isEmpty() ? QStringLiteral("The list of programs could not be downloaded.") : why); });
+        ask([again] { return Daemon::refreshCache(again); }, [this](int error, const QString &why) { error < 0 ? find(false) : end(why.isEmpty() ? QStringLiteral("The list of programs could not be downloaded.") : why); });
     }
     void change(const QStringList &ids, bool mayLoad)
     {
@@ -128,9 +157,11 @@ private:
                 return end({});
             if (error == Transaction::ErrorNotAuthorized || error == Transaction::ErrorTransactionCancelled)
                 return end(cancelled);
-            if (mayLoad && (error == Transaction::ErrorPackageDownloadFailed || error == Transaction::ErrorPackageNotFound)) // the lists are older than what the servers have now
-                return load(true);
-            end(why.isEmpty() ? QStringLiteral("The package manager ended with the error %1.").arg(error) : why);
+            orAgain(why, [this, mayLoad, error, why] {
+                if (mayLoad && (error == Transaction::ErrorPackageDownloadFailed || error == Transaction::ErrorPackageNotFound)) // the lists are older than what the servers have now
+                    return load(true);
+                end(why.isEmpty() ? QStringLiteral("The package manager ended with the error %1.").arg(error) : why);
+            });
         });
     }
 
@@ -141,9 +172,72 @@ private:
     qreal m_value = 0;
     QString m_what;
     bool m_works = false; ///< the download is over
+    int m_tries = 0;
 };
 }
 
+bool packagesInWork()
+{
+    const int f = ::open("/var/lib/dnf/system-repo.lock", O_RDONLY | O_CLOEXEC);
+    if (f < 0)
+        return false;
+    struct flock l{};
+    l.l_type = F_RDLCK, l.l_whence = SEEK_SET;
+    const bool held = ::fcntl(f, F_GETLK, &l) == 0 && l.l_type != F_UNLCK;
+    ::close(f);
+    return held;
+}
+/// Whether PackageKit sees the installed packages
+static void sees(QObject *context, std::function<void(bool)> then)
+{
+    auto *t = Daemon::resolve("lin09-release", Transaction::FilterInstalled);
+    auto found = std::make_shared<bool>(false);
+    QObject::connect(t, &Transaction::package, context, [found] { *found = true; });
+    QObject::connect(t, &Transaction::finished, context, [context, found, then] { QMetaObject::invokeMethod(context, [found, then] { then(*found); }, Qt::QueuedConnection); });
+}
+/// Calls @p then as soon as no program is changing packages, or after 20 minutes
+static void whenFree(QObject *context, std::function<void()> then)
+{
+    if (!packagesInWork())
+        return then();
+    auto *t = new QTimer(context);
+    QObject::connect(t, &QTimer::timeout, context, [=, looks = 0]() mutable {
+        if (packagesInWork() && ++looks < 600)
+            return;
+        t->stop();
+        t->deleteLater();
+        then();
+    });
+    t->start(2000);
+}
+/// Starts PackageKit again if it sees no packages. The next program can already be at work when it reads them, so this can take some tries.
+static void wakeUp(QObject *context, bool again, int tries, std::function<void(bool)> then)
+{
+    sees(context, [=](bool good) {
+        if (good || !tries)
+            return then(good && again);
+        const Bus kit{"org.freedesktop.PackageKit", "/org/freedesktop/PackageKit"};
+        auto *gone = new QDBusServiceWatcher(kit.service, QDBusConnection::systemBus(), QDBusServiceWatcher::WatchForUnregistration, context);
+        const auto start = [=] {
+            gone->deleteLater();
+            startPackageKit(context, [=](const QString &wrong) {
+                if (!wrong.isEmpty())
+                    return then(false);
+                whenFree(context, [=] { wakeUp(context, true, tries - 1, then); });
+            });
+        };
+        QObject::connect(gone, &QDBusServiceWatcher::serviceUnregistered, gone, start);
+        QTimer::singleShot(30000, gone, start); // it goes on as long as somebody else needs it
+        kit.later(gone, "org.freedesktop.PackageKit", "SuggestDaemonQuit", {}, [](const QDBusMessage &) {});
+    });
+}
+void wakePackageKit(QObject *context, const QString &error, std::function<void(bool)> then, std::function<void()> waits)
+{
+    const bool busy = packagesInWork() || othersWork(error);
+    if (busy && waits)
+        waits();
+    whenFree(context, [=] { wakeUp(context, busy, 5, then); });
+}
 void packagesMayAsk() { Daemon::setHints(QStringList{"interactive=true", "locale=" + qEnvironmentVariable("LANG", "en_US.UTF-8")}); }
 bool noPassword(const QString &error)
 {

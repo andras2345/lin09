@@ -18,7 +18,10 @@ inside() { # inside COMMAND...      runs a program of the tree; what it writes g
 }
 
 packages=$(rpm --root "$root" -qa --qf '%{name}\n' | sort -u)
-for p in lin09-{release,logos,backgrounds,desktop,live,aero,shell,icons,apps,settings,firststart,setup,signin} plymouth-theme-lin09 kernel-core kernel-modules kernel-modules-extra \
+for p in lin09-{release,logos,backgrounds,desktop,live,aero,shell,icons,apps,settings,firststart,setup,signin} \
+	`# the apps that can be uninstalled` \
+	lin09-{calculator,charmap,freecell,gadgets,mediaplayer,minesweeper,paint,photoviewer,remotedesktop,scan,snippingtool,solitaire,soundrecorder,spidersolitaire,stickynotes,wordpad} lin09-shell-gadgets \
+	plymouth-theme-lin09 kernel-core kernel-modules kernel-modules-extra \
 	thermald iio-sensor-proxy plasma-keyboard plasma-desktop konsole-part firefox flatpak appstream-data sane-airscan sane-backends-drivers-scanners \
 	anaconda-live slitherer shim-x64 grub2-pc grub2-efi-x64 grub2-efi-ia32 power-profiles-daemon rpm-plugin-systemd-inhibit \
 	`# Fedora's hardware support` \

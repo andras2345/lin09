@@ -1,0 +1,548 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: GPL-2.0-or-later
+"""The drivers that somebody can choose, for the page "Device Drivers" of the Control Panel.
+
+  lin09-driver-helper list                the devices that have a choice, and which driver they use, as JSON
+  lin09-driver-helper versions DEVICE     the newest version of each driver in its source on the Internet, as JSON
+  lin09-driver-helper set DEVICE DRIVER   changes the driver; "own" is the one that belongs to Lin09. Needs pkexec, as the next one
+  lin09-driver-helper key                 asks the firmware once more to trust the key that signs the drivers (Secure Boot)
+
+The names are those in drivers.json. A change takes minutes, so it goes on in a service of its own, whatever happens to the
+window; STATE tells how far it is. The new driver is downloaded before the old one goes away, and one that can't be built
+goes away again. For one that gives no picture, there is a second start without it.
+"""
+
+import fcntl
+import fnmatch
+import glob
+import json
+import os
+import pwd
+import re
+import secrets
+import shutil
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+import traceback
+
+DATA = "/usr/share/lin09"
+STATE = "/run/lin09-driver/state.json"
+LOG = "/var/log/lin09-driver.log"
+UNIT = "lin09-driver.service"
+KEY = "/etc/pki/akmods/certs/public_key.der"
+KERNELS = ("kernel", "kernel-core", "kernel-modules", "kernel-modules-core", "kernel-modules-extra")
+ENVIRONMENT = {"PATH": "/usr/sbin:/usr/bin", "LC_ALL": "C.UTF-8", "HOME": pwd.getpwuid(os.getuid()).pw_dir}
+
+
+class Failure(Exception):
+    """What went wrong, for the person in front of the computer"""
+
+
+def load(name):
+    with open(f"{DATA}/{name}", encoding="utf-8") as file:
+        return json.load(file)
+
+
+def read(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as file:
+            return file.read()
+    except OSError:
+        return ""
+
+
+def output(*command):
+    done = subprocess.run(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", env=ENVIRONMENT, check=False)
+    return done.returncode, done.stdout
+
+
+def log(text):
+    with open(LOG, "a", encoding="utf-8") as file:
+        file.write(text.rstrip("\n") + "\n")
+
+
+# ---------------------------------------------------------------- what is there
+
+
+def among(chip, ranges):
+    """Whether a number is in a list such as "1e00-28ff 2901" """
+    for part in ranges.split():
+        first, _, last = part.partition("-")
+        if int(first, 16) <= chip <= int(last or first, 16):
+            return True
+    return False
+
+
+def cards(device):
+    """The parts of this computer that a device of drivers.json is about: place, number of the chip and name"""
+    found = []
+    base = "/sys/bus/pci/devices"
+    for place in sorted(os.listdir(base)):
+        alias = read(f"{base}/{place}/modalias").strip()
+        what = re.match(r"pci:v0000(....)d0000(....)sv.{8}sd.{8}bc(..)sc(..)", alias)
+        if not what or what[1].lower() != device["vendor"] or (what[3] + what[4]).lower() not in device["classes"]:
+            continue
+        # not systemd-hwdb, which SELinux keeps from reading its own database
+        name = re.search(r"^ID_MODEL_FROM_DATABASE=(.*)", output("udevadm", "info", "--query=property", f"{base}/{place}")[1], re.MULTILINE)
+        name = re.sub(r"^.*\[(.*)\].*$", r"\1", name[1]) if name else f"{device['name']} {what[2]}"
+        found.append({"place": place, "chip": int(what[2], 16), "name": f"{device['maker']} {name}".replace("Geforce", "GeForce")})
+    return found
+
+
+def version(name):
+    """Version and release of an installed package, "" when it is not there"""
+    code, text = output("rpm", "-q", "--qf", "%{VERSION}-%{RELEASE}\n", name)
+    return text.strip() if code == 0 else ""
+
+
+def packages(device):
+    """The installed packages of all drivers for this device: name and when it came"""
+    lines = output("rpm", "-qa", "--qf", "%{NAME} %{INSTALLTIME}\n")[1].splitlines()
+    found = {}
+
+    def like(name, patterns):
+        return any(fnmatch.fnmatchcase(name, pattern) for pattern in patterns)
+
+    for name, when in (line.split() for line in lines):
+        if like(name, device["packages"]) and not like(name, device.get("keep", ())):
+            found[name] = max(int(when), found.get(name, 0))
+    return found
+
+
+def addresses(source):
+    """The names that dnf5 has for a source, and where it is"""
+    return load("sources.json").get(source, {}).get("addresses", {source: ""})
+
+
+def current(device, there):
+    """The driver whose packages are installed"""
+    fitting = [driver for driver in device["drivers"] if set(driver["packages"]) <= set(there)]
+    if len(fitting) > 1:  # two makers have the same names, and two drivers are the same packages, built in another way
+        source = output("dnf5", "-q", "repoquery", "--installed", "--qf", "%{from_repo}\n", fitting[0]["packages"][-1])[1].strip()
+        fitting = [driver for driver in fitting if source in addresses(driver["source"])] or fitting
+        macros = read(device.get("macros", ""))
+        fitting = [driver for driver in fitting if driver.get("macro", "-") in macros] or fitting
+    return fitting[0] if fitting else None
+
+
+def in_use(place):
+    return os.path.basename(os.path.realpath(f"/sys/bus/pci/devices/{place}/driver")) if os.path.exists(f"/sys/bus/pci/devices/{place}/driver") else ""
+
+
+def condition(device, there, found):
+    """ "" when all is well, "restart", or what is wrong with the driver: "key", "build", "other" """
+    module = device["modules"][0]
+    works = any(in_use(card["place"]) in device["modules"] for card in found)
+    if not there:
+        return "restart" if works else ""
+    code, info = output("modinfo", "-F", "srcversion", module)
+    if works and code == 0 and info.strip() == read(f"/sys/module/{module}/srcversion").strip():
+        return ""
+    started = re.search(r"^btime (\d+)", read("/proc/stat"), re.MULTILINE)
+    if max(there.values()) > int(started[1]):
+        return "restart"
+    if code != 0:
+        return "build"
+    signer = output("modinfo", "-F", "signer", module)[1].strip()
+    if "enabled" in output("mokutil", "--sb-state")[1] and (not signer or signer not in output("mokutil", "--list-enrolled")[1]):
+        return "key"
+    return "other"
+
+
+def list_devices():
+    devices = []
+    for device in load("drivers.json"):
+        found = cards(device)
+        if not found:
+            continue
+        there = packages(device)
+        now = current(device, there)
+        newest = max(card["chip"] for card in found)
+        drivers = []
+        for driver in device["drivers"]:
+            if any(among(card["chip"], driver["chips"]) for card in found):
+                drivers.append({"id": driver["id"], "name": driver["name"], "text": driver["text"], "best": among(newest, driver.get("best", ""))})
+        old = not drivers
+        drivers.append({"id": "own", **device["own"], "best": not any(driver["best"] for driver in drivers)})
+        if now:
+            for driver in drivers:
+                if driver["id"] == now["id"]:
+                    driver["version"] = version(now["version"]).rpartition("-")[0]
+        devices.append({
+            "id": device["id"], "icon": device["icon"], "name": " and ".join(dict.fromkeys(card["name"] for card in found)), "drivers": drivers,
+            "now": now["id"] if now else "other" if there else "own", "condition": condition(device, there, found), "note": device.get("none", "") if old else "",
+        })
+    print(json.dumps(devices))
+
+
+def versions(name):
+    """Asks all sources at the same time. dnf5 looks only into those that are named, whether they are on or not."""
+    device = next((d for d in load("drivers.json") if d["id"] == name), None)
+    if not device:
+        raise Failure("This device is not known.")
+    values = dict(re.findall(r"^(\w+) = (.*)$", output("dnf5", "--dump-variables")[1], re.MULTILINE))
+    known = {repo["id"] for repo in json.loads(output("dnf5", "-q", "repo", "list", "--all", "--json")[1] or "[]")}
+    running = {}
+    for source in dict.fromkeys(driver["source"] for driver in device["drivers"]):
+        command = ["dnf5", "-q", "repoquery", "--latest-limit=1", "--qf", "%{name} %{version}\n"]
+        for repo, address in addresses(source).items():
+            command += [f"--repo={repo}", f"--setopt={repo}.excludepkgs="]
+            if repo not in known:
+                command.append(f"--repofrompath={repo}," + address.replace("$releasever", values["releasever"]).replace("$basearch", values["basearch"]))
+        command += sorted({driver["version"] for driver in device["drivers"] if driver["source"] == source})
+        running[source] = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, encoding="utf-8", env=ENVIRONMENT)
+    answer = {}
+    for source, process in running.items():
+        there = dict(line.split() for line in process.communicate()[0].splitlines() if len(line.split()) == 2)
+        for driver in device["drivers"]:
+            if driver["source"] == source and driver["version"] in there:
+                answer[driver["id"]] = there[driver["version"]]
+    print(json.dumps(answer))
+
+
+# ---------------------------------------------------------------- how far it is
+
+
+class State:
+    """What the page shows. Only the person who asked for the change can read it, because of the password for the key."""
+
+    def __init__(self, user, device, driver):
+        self.user = pwd.getpwuid(int(user))
+        self.values = {"device": device, "driver": driver, "step": "start", "text": "", "value": -1.0}
+        self.range = (0.0, 0.0)
+        self.lock = threading.Lock()
+
+    def set(self, **values):
+        with self.lock:
+            self.values.update(values)
+            os.makedirs(os.path.dirname(STATE), 0o755, exist_ok=True)
+            with tempfile.NamedTemporaryFile("w", dir=os.path.dirname(STATE), delete=False, encoding="utf-8") as new:
+                json.dump(self.values, new)
+                os.fchown(new.fileno(), self.user.pw_uid, -1)
+            os.replace(new.name, STATE)
+
+    def part(self, step, text, start=-1.0, end=-1.0):
+        """A part of the work that takes the bar from start to end; without them nobody knows how long it takes"""
+        self.range = (start, end)
+        self.set(step=step, text=text, value=start or -1.0)  # an empty bar would look as if nothing happens
+
+    def at(self, share):
+        """How much of the part is done, 0 to 1"""
+        start, end = self.range
+        if start >= 0:
+            self.set(value=start + (end - start) * min(max(share, 0.0), 1.0))
+
+
+# ---------------------------------------------------------------- packages
+
+
+def reason(lines):
+    """The lines of dnf5 that say what went wrong"""
+    said = [line.strip() for line in lines if re.match(r"\s*(>>> |- |Problem|No match|Failed|Error|Cannot|Curl|.*needs? .* more space)", line)]
+    return "\n".join(said[-6:] or [line.strip() for line in lines if line.strip()][-3:])
+
+
+def cached():
+    """Bytes of the packages that dnf5 has downloaded so far"""
+    size = 0
+    base = "/var/cache/libdnf5"
+    for source in os.scandir(base) if os.path.isdir(base) else ():
+        try:
+            size += sum(entry.stat().st_blocks * 512 for entry in os.scandir(f"{source.path}/packages"))
+        except OSError:
+            pass
+    return size
+
+
+def dnf(state, *arguments):
+    """Runs dnf5 and follows what it says. When another program works with the packages right now, this one waits for it."""
+    for attempt in range(40):
+        log(f"\n# dnf5 {' '.join(arguments)}")
+        lines, before, expected, over = [], cached(), 0.0, threading.Event()
+        with subprocess.Popen(["dnf5", "-y", *arguments], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", env=ENVIRONMENT) as process:
+
+            def watch():
+                while not over.wait(0.5):
+                    if expected:
+                        state.at((cached() - before) / expected)
+
+            watcher = threading.Thread(target=watch, daemon=True)
+            watcher.start()
+            installs = False
+            for line in process.stdout:
+                lines.append(line)
+                log(line)
+                if size := re.search(r"Need to download ([\d.]+) (B|KiB|MiB|GiB)", line):
+                    expected = float(size[1]) * {"B": 1, "KiB": 2**10, "MiB": 2**20, "GiB": 2**30}[size[2]]
+                if line.startswith("Running transaction"):
+                    installs, expected = True, 0.0
+                elif installs and (done := re.match(r"\s*\[\s*(\d+)/(\d+)\]", line)):
+                    state.at(int(done[1]) / int(done[2]))
+            over.set()
+            watcher.join()
+        if process.returncode == 0:
+            return
+        if attempt == 39 or not re.search(r"transaction lock|Another .*transaction", "".join(lines)):
+            raise Failure(reason(lines))
+        time.sleep(5)
+
+
+def download(state, there, *actions):
+    """Gets all packages before anything changes. dnf5 works with a copy of the list of installed packages where the old driver
+    is missing: two makers use the same names, and it would say that parts of the new driver are installed already."""
+    installed, cache = output("rpm", "--eval", "%{_dbpath}")[1].strip(), "/var/cache/libdnf5"
+    os.makedirs(cache, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir="/var/tmp") as root:
+        shutil.copytree(installed, root + installed)
+        if there:
+            output("rpm", "--root", root, "-e", "--justdb", "--nodeps", "--noscripts", "--notriggers", *there)
+        os.makedirs(os.path.dirname(root + cache))
+        os.symlink(cache, root + cache)
+        dnf(state, f"--installroot={root}", "--use-host-config", "do", "--downloadonly", "--allowerasing", *actions)
+
+
+def newest(*names):
+    """What "dnf5 do" needs to install the newest version of everything: "install" alone leaves an older one as it is"""
+    there = [name for name in names if version(name)]
+    return [*(["--action=upgrade", *there] if there else []), "--action=install", *names]
+
+
+def choose_source(device, driver):
+    """Turns the source of the driver on. Other makers use the same names for their packages, so theirs must not come in between."""
+    there = {repo["id"] for repo in json.loads(output("dnf5", "-q", "repo", "list", "--all", "--json")[1] or "[]")}
+    names = list(addresses(driver["source"]))
+    change = [f"{name}=on" for name in names] if set(names) <= there else [f"{driver['source']}=add"]
+    change += [f"{name}=off" for name in driver.get("off", ()) if name in there]
+    code, text = output("/usr/libexec/lin09-settings-helper", "sources", *change)
+    log(f"\n# sources {' '.join(change)}\n{text}")
+    if code != 0:
+        raise Failure(text.strip())
+    output("dnf5", "config-manager", "unsetopt", *(f"{name}.excludepkgs" for name in names))
+    if hide := [f"{name}.excludepkgs={','.join(device['packages'])}" for name in driver.get("hide", ()) if name in there]:
+        code, text = output("dnf5", "config-manager", "setopt", *hide)
+        if code != 0:
+            raise Failure(text.strip())
+
+
+# ---------------------------------------------------------------- building and Secure Boot
+
+
+def default_kernel():
+    kernel = output("grubby", "--default-kernel")[1].strip().rpartition("/vmlinuz-")[2]
+    return kernel or os.uname().release
+
+
+def macro(driver):
+    """How RPM Fusion builds the module: open, closed, or as the card needs it when nothing is said"""
+    return f'# "Device Drivers" in the Control Panel\n%{driver["macro"]} 1\n' if driver and "macro" in driver else ""
+
+
+def write_macro(device, text):
+    path = device.get("macros")
+    if path and text:
+        with open(path, "w", encoding="utf-8") as file:
+            file.write(text)
+    elif path and os.path.exists(path):
+        os.remove(path)
+
+
+def build(state, device, driver, again):
+    """Lin09 has no finished modules, because each version of Linux needs its own. akmods makes them on this computer.
+    again: this version of the module is there, but built in another way"""
+    state.part("build", "Building the driver for your version of Linux. This can take ten minutes...")
+    name, kernel = driver["packages"][0].removeprefix("akmod-"), default_kernel()
+    with open("/run/akmods/akmods.lock", "w", encoding="ascii") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)  # the package has started it already
+
+    def built():
+        return output("modinfo", "-k", kernel, "-n", device["modules"][0])[0] == 0
+
+    def failed():
+        return glob.glob(f"/var/cache/akmods/{name}/*-for-{kernel}.failed.log")
+
+    for old in failed():
+        os.remove(old)
+    log(f"\n# akmods for {kernel}")
+    log(output("akmods", "--force", *(["--rebuild"] if again and built() else []), "--kernels", kernel, "--akmod", name)[1])
+    if failed() or not built():
+        for file in failed():
+            log("".join(read(file).splitlines(keepends=True)[-200:]))
+        raise Failure("The driver could not be built for your version of Linux.")
+
+
+def check_start(device):
+    """The driver of Linux must not take the device at the start. The packages see to that, except when a new Linux came with them."""
+    options = device.get("options")
+    if options and "blacklist=nouveau" not in output("grubby", "--info=DEFAULT")[1]:
+        log(output("grubby", "--update-kernel=ALL", f"--args={options}")[1])
+
+
+def second_start(device):
+    """The screen can stay black with another graphics driver. After such a start GRUB shows the list of systems. Its line for that case
+    starts Lin09 without the driver, so that somebody can go back. It is a copy of the rescue entry, which stays when newer Linux comes.
+    GRUB sorts by the names of the files, as if they were packages: this one comes after those with a version of Linux.
+    A line that begins with a space, even an empty one, ends GRUB with "unaligned pointer", and the computer does not start any more."""
+    if "without" not in device:
+        return
+    for entry in glob.glob("/boot/loader/entries/*-0-rescue.conf"):
+        copy = entry.replace("-0-rescue.conf", f"-0-without_{device['id']}.conf")
+        if not packages(device):
+            if os.path.exists(copy):
+                os.remove(copy)
+            continue
+        lines = []
+        for line in filter(None, map(str.strip, read(entry).splitlines())):
+            field, _, value = line.partition(" ")
+            if field == "title":
+                value = device["without"]["title"]
+            elif field == "options":
+                value = " ".join([word for word in value.split() if word not in device["options"].split()] + [device["without"]["options"]])
+            lines.append(f"{field} {value}\n")
+        with open(f"{copy}.new", "w", encoding="utf-8") as file:
+            file.writelines(lines)
+        shutil.copymode(entry, f"{copy}.new")
+        os.replace(f"{copy}.new", copy)
+
+
+def trust_key(state, again=False):
+    """With Secure Boot, Linux only takes modules that are signed with a key that the owner has confirmed on the blue screen"""
+    if "enabled" not in output("mokutil", "--sb-state")[1] or not os.path.exists(KEY):
+        return
+    if "is already enrolled" in output("mokutil", "--test-key", KEY)[1] and not again:
+        return
+    # the blue screen has the American keyboard, where these digits are at the same place as on most others
+    password = "".join(secrets.choice("123456789") for _ in range(8))
+    code, text = output("mokutil", f"--generate-hash={password}")
+    with tempfile.NamedTemporaryFile("w", encoding="ascii") as file:
+        file.write(text)
+        file.flush()
+        code, text = output("mokutil", "--import", KEY, "--hash-file", file.name)
+    log(f"\n# mokutil --import\n{text}")
+    if code != 0:
+        raise Failure(text.strip() or "The key of the driver could not be registered for Secure Boot.")
+    state.set(password=password)
+
+
+# ---------------------------------------------------------------- the change
+
+
+def change(state, device, driver):
+    there = packages(device)
+    now = current(device, there)
+    if driver is None:
+        state.part("remove", "Going back to the driver of Lin09...", 0.0, 1.0)
+        if there:
+            dnf(state, "remove", *there)
+        write_macro(device, "")
+        return
+
+    state.part("source", "Looking for the newest version...")
+    choose_source(device, driver)
+    # the tools fit the newest Linux only, so all parts of it that Lin09 has come along
+    tools = newest(*(name for name in KERNELS if version(name)), "kernel-devel-matched", "akmods")
+    wanted = [*driver["packages"], *driver.get("more", ())]
+    if version("mesa-libGL.i686"):  # for games and Windows programs that are not 64-bit
+        wanted += driver.get("more32", ())
+    same = now is not None and now["source"] == driver["source"] and now["packages"] == driver["packages"]
+    wanted = newest(*wanted) if same else ["--action=install", *wanted]
+    state.part("download", "Downloading the driver...", 0.0, 0.6)
+    download(state, () if same else there, *tools, *wanted)
+
+    # the key has to be there before the first module is built, or it is not signed
+    state.part("prepare", "Installing the tools that build the driver...", 0.6, 0.75)
+    had = version("akmods")
+    dnf(state, "do", *tools)
+    if not had:  # so that they go away with the driver
+        output("dnf5", "-y", "mark", "dependency", "kernel-devel-matched", "akmods")
+    log(output("kmodgenca", "-a")[1])
+
+    before, source, again = read(device.get("macros", "")), version(driver["packages"][0]), same
+    write_macro(device, macro(driver))
+    try:
+        if there and not same:
+            # by itself: the scripts of the old packages take options away that those of the new ones need
+            state.part("remove", "Removing the old driver...", 0.75, 0.8)
+            dnf(state, "remove", "--no-autoremove", *there)
+        state.part("install", "Installing the driver...", 0.8, 1.0)
+        dnf(state, "do", *wanted)
+        again = same and version(driver["packages"][0]) == source
+        build(state, device, driver, again)
+    except Failure:
+        if again:  # the module of before is still there and fits
+            write_macro(device, before)
+        else:
+            write_macro(device, "")
+            if left := packages(device):
+                state.part("remove", "Going back to the driver of Lin09...")
+                dnf(state, "remove", *left)
+        raise
+    check_start(device)
+    trust_key(state)
+
+
+def run(user, device_name, driver_name):
+    device = next(d for d in load("drivers.json") if d["id"] == device_name)
+    driver = next((d for d in device["drivers"] if d["id"] == driver_name), None)
+    state = State(user, device_name, driver_name)
+    with open(LOG, "w", encoding="utf-8"):
+        pass
+    try:
+        try:
+            change(state, device, driver)
+        finally:
+            second_start(device)
+    except Failure as failure:
+        log(f"\n{failure}")
+        state.set(step="failed", text=str(failure), value=0.0)
+    except Exception:  # pylint: disable=broad-exception-caught  # the page must not wait forever
+        log(traceback.format_exc())
+        state.set(step="failed", text="Something unexpected went wrong.", value=0.0)
+    else:
+        state.set(step="done", text="", value=1.0)
+
+
+def ask_for(device_name, driver_name):
+    """Starts the service that does the work"""
+    device = next((d for d in load("drivers.json") if d["id"] == device_name), None)
+    if not device or driver_name not in ("own", *(d["id"] for d in device["drivers"])):
+        raise Failure("This driver is not known.")
+    found = cards(device)
+    driver = next((d for d in device["drivers"] if d["id"] == driver_name), None)
+    if driver and not any(among(card["chip"], driver["chips"]) for card in found):
+        raise Failure("This driver does not support the device.")
+    if output("systemctl", "is-active", UNIT)[1].strip() in ("active", "activating"):
+        raise Failure("Lin09 is changing a driver right now.")
+    user = os.environ.get("PKEXEC_UID", "0")
+    State(user, device_name, driver_name).part("start", "Starting...")
+    code, text = output("systemd-run", "--quiet", "--collect", f"--unit={UNIT}", "--description=Changes the driver of a device",
+                        "systemd-inhibit", "--what=shutdown:sleep", "--who=Lin09", "--why=The driver of a device is being changed.",
+                        "/usr/libexec/lin09-driver-helper", "run", user, device_name, driver_name)
+    if code != 0:
+        raise Failure(text.strip())
+
+
+def ask_for_key():
+    state = State(os.environ.get("PKEXEC_UID", "0"), "", "")
+    trust_key(state, again=True)
+    state.set(step="done", value=1.0)
+
+
+def main():
+    commands = {"list": (list_devices, 0), "versions": (versions, 1), "set": (ask_for, 2), "key": (ask_for_key, 0), "run": (run, 3)}
+    name, args = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
+    if name not in commands or len(args) != commands[name][1]:
+        print("lin09-driver-helper was started in the wrong way.")
+        sys.exit(1)
+    os.umask(0o022)
+    try:
+        commands[name][0](*args)
+    except Failure as failure:
+        print(failure)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

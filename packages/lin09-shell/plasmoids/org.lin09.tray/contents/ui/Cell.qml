@@ -25,6 +25,7 @@ PlasmaCore.ToolTipArea {
     mainText: tip
     subText: detail
     active: !open && tip.length > 0
+    location: PlasmaCore.Types.BottomEdge   // the tip stands above, also behind the arrow
     activeFocusOnTab: true
     Keys.onReturnPressed: picked()
     Keys.onSpacePressed: picked()

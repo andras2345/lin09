@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// System, Action Center, Firewall, Administrative Tools, Troubleshooting, Power Options, User Accounts, Ease of Access, Lin09 Features
+// System, Action Center, Firewall, Administrative Tools, Troubleshooting, Power Options, User Accounts, Ease of Access
 #include "firewall.h"
 #include "pages.h"
 #include "system.h"
@@ -11,14 +11,12 @@
 #include <QDBusConnectionInterface>
 #include <QDir>
 #include <QFile>
-#include <QFileInfo>
 #include <QGridLayout>
 #include <QInputDevice>
 #include <QPainter>
 #include <QPainterPath>
 #include <QPointer>
 #include <QPointingDevice>
-#include <QProgressBar>
 #include <QPushButton>
 #include <QRadioButton>
 #include <QRegularExpression>
@@ -26,7 +24,6 @@
 #include <QStorageInfo>
 #include <QSysInfo>
 #include <QTimer>
-#include <QTreeWidget>
 #include <QVBoxLayout>
 #include <unistd.h>
 
@@ -43,17 +40,6 @@ static QString osRelease(const QString &key)
         return h;
     }();
     return all.value(key);
-}
-
-/// -1 unknown or an old BIOS, 0 off, 1 on
-static int secureBoot()
-{
-    const auto l = QDir("/sys/firmware/efi/efivars").entryList({"SecureBoot-*"});
-    if (l.isEmpty())
-        return -1;
-    QFile f("/sys/firmware/efi/efivars/" + l[0]);
-    const auto d = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
-    return d.size() >= 5 ? d[4] != 0 : -1;
 }
 
 // ---------------------------------------------------------------- System
@@ -375,132 +361,5 @@ PageView *windowsProgramsPage(Panel *panel, const QString &)
         });
     });
     s->stretch();
-    return s;
-}
-
-// ---------------------------------------------------------------- Lin09 Features
-
-namespace
-{
-struct Feature {
-    QString name, text, unit;
-    QStringList packages;
-    QString program; ///< there when the packages are
-    QString service = {}; ///< other computers use it, so the firewall lets it through
-};
-const QList<Feature> &features()
-{
-    static const QList<Feature> l{
-        {"Bluetooth", "Wireless headphones, mice, phones", "bluetooth.service", {}, {}},
-        {"Printing", "The print service (CUPS)", "cups.service", {}, {}},
-        {"Network discovery", "Finds printers, computers and shared folders on your network", "avahi-daemon.service", {}, {}, "mdns"},
-        {"File sharing (Samba)", "Lets Windows computers open folders that you share", "smb.service", {"samba"}, "smbd", "samba"},
-        {"Secure Shell server", "Lets you sign in from another computer with a command line", "sshd.service", {"openssh-server"}, "sshd", "ssh"},
-        {"Mobile broadband", "Modems and SIM cards", "ModemManager.service", {}, {}},
-        {"Firmware updates", "Updates for the parts of the computer, from their makers", "fwupd-refresh.timer", {}, {}},
-        {"Windows programs (Wine)", "Runs many programs that were made for Windows", {}, {"wine"}, "wine"},
-        {"Virtual machines", "Runs other operating systems in a window", {}, {"virt-manager"}, "virt-manager"},
-        {"Containers (Podman)", "For software developers", {}, {"podman"}, "podman"},
-    };
-    return l;
-}
-}
-
-PageView *featuresPage(Panel *panel, const QString &)
-{
-    auto *s = new Sheet(panel, "Turn Lin09 features on or off", "To turn a feature on, select its check box. To turn a feature off, clear its check box. Some are downloaded first.");
-    auto *tree = new QTreeWidget;
-    tree->setColumnCount(2);
-    tree->setHeaderLabels({"Feature", "What it does"});
-    tree->setRootIsDecorated(false);
-    tree->setMinimumHeight(290);
-    const auto isThere = [](const Feature &f) {
-        return f.program.isEmpty() || !findProgram(f.program).isEmpty() || QFileInfo::exists("/usr/sbin/" + f.program) || QFileInfo::exists("/usr/bin/" + f.program);
-    };
-    const auto isOn = [isThere](const Feature &f) {
-        return isThere(f) && (f.unit.isEmpty() || Units::enabled(f.unit) || Units::state(f.unit) == "active");
-    };
-    for (const auto &f : features()) {
-        auto *i = new QTreeWidgetItem(tree, {f.name, f.text});
-        i->setCheckState(0, isOn(f) ? Qt::Checked : Qt::Unchecked);
-        i->setData(0, Qt::UserRole, i->checkState(0));
-    }
-    tree->resizeColumnToContents(0);
-    s->add(tree);
-    auto *wait = new QProgressBar;
-    wait->setTextVisible(false);
-    wait->hide();
-    const QString please = "Please wait while Lin09 makes changes to features. This might take several minutes.";
-    auto *what = label(please);
-    what->hide();
-    s->add(what);
-    s->add(wait);
-    s->stretch();
-    auto *foot = static_cast<QHBoxLayout *>(s->foot()->layout());
-    foot->addStretch(1);
-    auto *ok = new QPushButton("Apply");
-    ok->setMinimumWidth(90);
-    ok->setIcon(icon("lin09-shield", "security-high"));
-    ok->setEnabled(false);
-    foot->addWidget(ok);
-    QObject::connect(tree, &QTreeWidget::itemChanged, s, [tree, ok] {
-        bool any = false;
-        for (int i = 0; i < tree->topLevelItemCount(); ++i)
-            any |= tree->topLevelItem(i)->checkState(0) != tree->topLevelItem(i)->data(0, Qt::UserRole).value<Qt::CheckState>();
-        ok->setEnabled(any);
-    });
-    QObject::connect(ok, &QPushButton::clicked, s, [=] {
-        tree->setEnabled(false), ok->setEnabled(false), what->show(), wait->show();
-        auto todo = std::make_shared<QList<int>>();
-        for (int i = 0; i < tree->topLevelItemCount(); ++i)
-            if (tree->topLevelItem(i)->checkState(0) != tree->topLevelItem(i)->data(0, Qt::UserRole).value<Qt::CheckState>())
-                *todo << i;
-        auto next = std::make_shared<std::function<void()>>();
-        const std::weak_ptr<std::function<void()>> again = next;
-        *next = [=] {
-            const auto self = again.lock();
-            if (todo->isEmpty() || !self) {
-                tree->setEnabled(true), what->hide(), wait->hide();
-                return;
-            }
-            wait->setRange(0, 0);
-            what->setText(please);
-            const int i = todo->takeFirst();
-            auto *item = tree->topLevelItem(i);
-            const auto f = features()[i];
-            const bool on = item->checkState(0) == Qt::Checked;
-            const auto done = [=, keep = self](const QString &e) {
-                const auto real = isOn(f) ? Qt::Checked : Qt::Unchecked;
-                if (!e.isEmpty() && e != cancelled)
-                    error(s, "Lin09 Features", "\"" + f.name + "\" could not be changed", e);
-                item->setData(0, Qt::UserRole, e.isEmpty() ? item->checkState(0) : real);
-                if (!e.isEmpty())
-                    item->setCheckState(0, real);
-                (*keep)();
-            };
-            const auto unit = [=] {
-                if (f.unit.isEmpty())
-                    done({});
-                else
-                    Units::set(s, f.unit, on, [=](const QString &e) {
-                        if (!e.isEmpty() || f.service.isEmpty())
-                            return done(e);
-                        Firewall::letThrough(s, f.service, on, done);
-                    });
-            };
-            if (on ? isThere(f) : !f.unit.isEmpty() || !isThere(f)) // nothing to download or to remove
-                return unit();
-            const auto show = [=](qreal v, const QString &t) {
-                wait->setRange(0, v > 0 ? 1000 : 0); // moves while nobody knows how long it takes
-                wait->setValue(qRound(v * 1000));
-                what->setText(please + "<br>" + f.name + ": " + t + "...");
-            };
-            if (on && f.program == "wine")
-                return Wine::install(s, show, done);
-            const auto then = [=](const QString &e) { e.isEmpty() ? unit() : done(e); };
-            on ? installPackages(s, f.packages, show, then) : removePackages(s, f.packages, show, then);
-        };
-        (*next)();
-    });
     return s;
 }

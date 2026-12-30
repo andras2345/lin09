@@ -29,6 +29,9 @@ Window {
     flags: Qt.FramelessWindowHint
     color: "transparent"
     visible: false
+    // On Wayland a window is not told where it is, and the tips of what is in it would open in the corner of the screen
+    x: Screen.virtualX + left
+    y: Screen.virtualY + Screen.height - bottom - height
 
     onOpenChanged: {
         if (open) {

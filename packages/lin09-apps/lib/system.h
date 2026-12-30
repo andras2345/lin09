@@ -39,9 +39,25 @@ struct LIN09UI Bus {
 /// Asks for the password when polkit wants one for @p action, and tells whether it is allowed; that is good for five minutes.
 /// The services of systemd wait only 25 seconds for a password, so this comes before calls that need one.
 LIN09UI void authorize(QObject *context, const QString &action, std::function<void(bool)> then);
-/// Starts the service that installs packages. It answers only after it has read all package lists, and the first time it also
-/// downloads them: that can take minutes, and its own library gives up after 25 seconds. @p then gets what went wrong, or nothing.
+/// Starts the service that installs packages, and waits until it answers. First it reads all package lists, or even downloads
+/// them, and later it can be silent while it works for another program: that can take minutes, and its own library gives up
+/// after 25 seconds. @p then gets what went wrong, or nothing.
 LIN09UI void startPackageKit(QObject *context, std::function<void(const QString &error)> then);
+/// Whether an error of its library only means that it was silent for so long. Then the same can be asked again.
+LIN09UI bool noAnswer(const QString &error);
+/// Whether PackageKit could not begin, because another program is changing packages at this moment, for example the one that
+/// installs a driver. It does not wait for that by itself, so the same has to be asked again later.
+LIN09UI bool othersWork(const QString &error);
+/// Whether a program is changing packages at this moment
+LIN09UI bool packagesInWork();
+/// PackageKit doesn't wait for a program that is changing packages, and it can see no packages at all after that, without any
+/// error. So call this when it failed with @p error or found nothing. It waits until the other program has finished, for
+/// 20 minutes at most, and starts PackageKit again if it needs that. @p then gets true if it was so: then begin again.
+/// @p waits is called first when it has to wait.
+LIN09UI void wakePackageKit(QObject *context, const QString &error, std::function<void(bool again)> then, std::function<void()> waits = {});
+/// The words for the user when an error of PackageKit only means that
+inline constexpr char atWork[] = "Another program is installing or removing programs at the moment. Wait until it has finished, and then try again.";
+LIN09UI QString plainError(const QString &error);
 /// PackageKit refuses every change at once until the program has said that somebody is sitting there. Then it opens the
 /// question for the password. Call this before the first change that is made with PackageKitQt.
 LIN09UI void packagesMayAsk();
@@ -103,5 +119,6 @@ LIN09UI void runLater(QObject *context, const QString &program, const QStringLis
 /// a program that ends at once has to wait for that, or programs that start through D-Bus don't come up.
 LIN09UI void launch(const QString &desktopFile, std::function<void()> then = {});
 LIN09UI QString firstLine(const QString &file); ///< of a small system file
+LIN09UI int secureBoot();                       ///< -1 unknown or an old BIOS, 0 off, 1 on
 LIN09UI QString output(const QString &program, const QStringList &args = {}, int ms = 4000); ///< what a program prints, in plain English
 }

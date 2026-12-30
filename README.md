@@ -32,6 +32,7 @@ Lin09 is a Linux distribution with the glass look and the working habits of the 
 - **Its own setup.** Try Lin09 from the USB stick, install it next to the system that you have, or use a whole drive. The first start asks for name, password, updates, time and network.
 - **Its own look, made from scratch.** A widget style, icons, pointers and sounds, all made by scripts in this repository. The sign-in, lock and update screens match.
 - **One Control Panel for everything.** All settings of the system, sorted as you expect them, with a search that knows single tasks. Mouse, sound, date and time, system properties and others are windows with OK, Cancel and Apply. Lin09 Update is one of its pages.
+- **Device Drivers.** One list with NVIDIA's official drivers for your graphics card, in several versions and from two sources. Lin09 installs the one that you select, and helps with Secure Boot.
 - **User Account Control.** Before a program changes the computer, the desktop gets dark and Lin09 asks. A slider sets how often.
 - **Troubleshooters.** For the Internet, sound, printers, updates, performance and more: they look for the cause, repair what they can, and tell what they found.
 - **The same windows everywhere.** "Open", "Save As", "Open with" and the properties of files are Lin09's own, also in Firefox.
@@ -83,6 +84,7 @@ Installed Lin09 systems get updates from two places:
 | `lin09-shell` | taskbar, Start menu, clock, Action Center, gadgets, Alt+Tab, Flip 3D, Aero Snap |
 | `lin09-icons` | icons, pointers and sounds, all drawn and made by scripts |
 | `lin09-apps` | the apps, the Control Panel, the setup and the first start |
+| `lin09-paint`, `lin09-solitaire` and 14 more | the apps that can be uninstalled one by one, all made by `lin09-apps` and `lin09-shell` |
 | `lin09-signin` | sign-in screen, lock screen and the screen for Ctrl+Alt+Delete |
 | `lin09-desktop` | default settings, All Programs menu, settings of the live system |
 | `lin09-wine-gecko` | web pages and help files in Windows programs, with the original files of the Wine project |

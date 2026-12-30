@@ -12,7 +12,7 @@ lin09_app(explorer main.cpp portal.cpp chooser.cpp properties.cpp ../openwith/wi
 install(FILES autostart/org.lin09.explorer.desktop DESTINATION ${KDE_INSTALL_AUTOSTARTDIR})
 install(FILES explorer/org.lin09.explorer.FileManager1.service explorer/org.freedesktop.impl.portal.desktop.lin09.service DESTINATION ${KDE_INSTALL_DBUSSERVICEDIR})
 install(FILES explorer/lin09.portal DESTINATION ${KDE_INSTALL_DATADIR}/xdg-desktop-portal/portals)
-lin09_app(controlpanel main.cpp catalog.cpp panel.cpp pages.cpp pages_system.cpp pages_hardware.cpp parts.cpp pages_firewall.cpp pages_credentials.cpp pages_look.cpp pages_update.cpp pages_programs.cpp pages_started.cpp pages_trayicons.cpp pages_autoplay.cpp pages_users.cpp pages_accountcontrol.cpp pages_troubleshooting.cpp pages_background.cpp pages_display.cpp screenpicture.cpp pages_defaults.cpp pages_power.cpp powersettings.cpp pages_fonts.cpp pages_connections.cpp pages_access.cpp pages_notifications.cpp pages_signin.cpp pages_more.cpp ../openwith/window.cpp ../updater/updater.cpp ../updater/download.cpp ../explorer/autoplaykinds.cpp ../troubleshoot/list.cpp
+lin09_app(controlpanel main.cpp catalog.cpp panel.cpp pages.cpp pages_system.cpp pages_hardware.cpp pages_drivers.cpp parts.cpp pages_firewall.cpp pages_credentials.cpp pages_look.cpp pages_update.cpp pages_sources.cpp pages_programs.cpp pages_features.cpp pages_started.cpp pages_trayicons.cpp pages_autoplay.cpp pages_users.cpp pages_accountcontrol.cpp pages_troubleshooting.cpp pages_background.cpp pages_display.cpp screenpicture.cpp pages_defaults.cpp pages_power.cpp powersettings.cpp pages_fonts.cpp pages_connections.cpp pages_access.cpp pages_notifications.cpp pages_signin.cpp pages_more.cpp ../openwith/window.cpp ../updater/updater.cpp ../updater/download.cpp ../explorer/autoplaykinds.cpp ../troubleshoot/list.cpp
           LIBS Qt6::Qml KF6::KCMUtils KF6::I18nQml KF6::ColorScheme KF6::IconThemes KF6::AuthCore KF6::KIOCore KF6::KIOWidgets KF6::Solid KF6::Service KF6::Notifications KF6::Wallet KF6::Archive KF6::Screen LayerShellQt::Interface PK::packagekitqt6)
 # the Control Panel in place of KDE's settings program: the command, the search of the Start menu
 install(PROGRAMS controlpanel/session/systemsettings DESTINATION ${KDE_INSTALL_BINDIR})
@@ -28,6 +28,11 @@ lin09_app(fontviewer main.cpp LIBS Qt6::PrintSupport)
 lin09_app(properties main.cpp mouse.cpp keyboard.cpp hardware.cpp datetime.cpp region.cpp power.cpp system.cpp performance.cpp internet.cpp indexing.cpp lock.cpp sound.cpp sounds.cpp startup.cpp recyclebin.cpp privacy.cpp ../openwith/window.cpp ../controlpanel/parts.cpp ../controlpanel/powersettings.cpp ../firststart/clock.cpp ../firststart/zones.cpp LIBS PkgConfig::Xkbcommon Qt6Keychain::Qt6Keychain KF6::Service KF6::KIOCore KF6::KIOGui KF6::KIOWidgets Qt6::Network)
 install(PROGRAMS properties/lin09-settings-helper DESTINATION ${CMAKE_INSTALL_PREFIX}/libexec)
 install(FILES properties/org.lin09.settings.policy DESTINATION ${KDE_INSTALL_DATADIR}/polkit-1/actions)
+# the page "Device Drivers"
+install(PROGRAMS drivers/lin09-driver-helper DESTINATION ${CMAKE_INSTALL_PREFIX}/libexec)
+install(FILES drivers/drivers.json drivers/sources.json DESTINATION ${KDE_INSTALL_DATADIR}/lin09)
+install(FILES drivers/org.lin09.drivers.policy DESTINATION ${KDE_INSTALL_DATADIR}/polkit-1/actions)
+install(FILES drivers/lin09-drivers.notifyrc DESTINATION ${KDE_INSTALL_KNOTIFYRCDIR} RENAME org.lin09.drivers.notifyrc)
 kcoreaddons_add_plugin(krunner_lin09settings SOURCES controlpanel/runner.cpp controlpanel/catalog.cpp INSTALL_NAMESPACE "kf6/krunner")
 target_link_libraries(krunner_lin09settings KF6::Runner KF6::CoreAddons KF6::KIOGui)
 install(FILES controlpanel/session/lin09-settings.sh DESTINATION ${KDE_INSTALL_FULL_SYSCONFDIR}/xdg/plasma-workspace/env)

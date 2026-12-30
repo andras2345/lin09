@@ -63,6 +63,27 @@
 		<package name="rpm-plugin-systemd-inhibit"/>
 	</packages>
 
+	<!-- The programs of Lin09 that can be uninstalled ("Turn Lin09 features on or off"). lin09-apps
+	     only recommends them, and an image without one of them would be built without a word. -->
+	<packages type="image" patternType="plusRecommended">
+		<package name="lin09-calculator"/>
+		<package name="lin09-charmap"/>
+		<package name="lin09-freecell"/>
+		<package name="lin09-gadgets"/>
+		<package name="lin09-mediaplayer"/>
+		<package name="lin09-minesweeper"/>
+		<package name="lin09-paint"/>
+		<package name="lin09-photoviewer"/>
+		<package name="lin09-remotedesktop"/>
+		<package name="lin09-scan"/>
+		<package name="lin09-snippingtool"/>
+		<package name="lin09-solitaire"/>
+		<package name="lin09-soundrecorder"/>
+		<package name="lin09-spidersolitaire"/>
+		<package name="lin09-stickynotes"/>
+		<package name="lin09-wordpad"/>
+	</packages>
+
 	<!-- The Fedora KDE desktop with all of Fedora's hardware support. Only the East
 	     Asian input methods are left out of Fedora's set. -->
 	<packages type="image" patternType="plusRecommended">

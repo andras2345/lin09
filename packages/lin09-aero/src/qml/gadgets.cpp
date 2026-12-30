@@ -40,6 +40,13 @@ static QAction *own(Plasma::Applet *a, const QString &name)
     return x && x->isEnabled() ? x : nullptr;
 }
 
+/// Lin09's own gadgets are a feature that can be turned off. They stay in the settings and come back with it.
+static bool installed(const Plasma::Applet *a)
+{
+    const auto plugin = a->pluginMetaData().isValid() ? a->pluginMetaData().pluginId() : a->config().parent().readEntry("plugin");
+    return !plugin.startsWith("org.lin09.gadget."_L1) || !QStandardPaths::locate(QStandardPaths::GenericDataLocation, u"plasma/plasmoids/"_s + plugin + u"/metadata.json"_s).isEmpty();
+}
+
 static void call(QQuickItem *box, const char *what)
 {
     auto *layout = box->property("layout").value<QObject *>();
@@ -133,7 +140,7 @@ void Gadgets::refresh(QQuickItem *box) const
     auto *a = appletOf(box);
     if (!a)
         return;
-    box->setVisible(shown());
+    box->setVisible(shown() && installed(a));
     const bool on = box == m_hovered || box == m_moving;
     auto *fade = box->findChild<QPropertyAnimation *>("lin09Fade", Qt::FindDirectChildrenOnly);
     if (!fade) {
@@ -158,7 +165,8 @@ void Gadgets::menu(QMenu *m, Plasma::Applet *a)
         if (x)
             m->addAction(x);
     m->addSeparator();
-    m->addAction(QIcon::fromTheme(u"lin09-gadgets"_s), u"Add gadgets..."_s, m, [] { (new KIO::CommandLauncherJob(u"lin09-gadgets"_s, QStringList()))->start(); });
+    if (!QStandardPaths::findExecutable(u"lin09-gadgets"_s).isEmpty())
+        m->addAction(QIcon::fromTheme(u"lin09-gadgets"_s), u"Add gadgets..."_s, m, [] { (new KIO::CommandLauncherJob(u"lin09-gadgets"_s, QStringList()))->start(); });
     m->addSeparator();
     m->addAction(u"Move"_s, m, [this, box] {
         if (box)
@@ -332,6 +340,17 @@ void Gadgets::Remove(const QString &plugin)
         for (auto *a : c->applets())
             if (a->pluginMetaData().pluginId() == plugin)
                 a->destroy();
+}
+void Gadgets::Check()
+{
+    bool again = false;
+    for (const auto &b : m_boxes) {
+        refresh(b);
+        const auto *a = appletOf(b);
+        again |= a && !a->pluginMetaData().isValid() && installed(a); // its files were missing at the start
+    }
+    if (again)
+        (new KIO::CommandLauncherJob(u"systemctl"_s, {u"--user"_s, u"restart"_s, u"plasma-plasmashell.service"_s}))->start();
 }
 
 // ---------------------------------------------------------------- options

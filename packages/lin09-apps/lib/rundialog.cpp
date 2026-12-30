@@ -8,16 +8,20 @@
 #include <KShell>
 #include <QCheckBox>
 #include <QComboBox>
+#include <QCompleter>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
 #include <QHBoxLayout>
+#include <QKeyEvent>
 #include <QLineEdit>
+#include <QListView>
 #include <QPointer>
 #include <QPushButton>
 #include <QRegularExpression>
+#include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -28,6 +32,7 @@ static QString known(const QString &name)
 {
     static const QHash<QString, QString> all{
         {"cmd", "lin09-commandprompt"}, {"command", "lin09-commandprompt"}, {"powershell", "lin09-commandprompt"}, {"wt", "lin09-commandprompt"}, {"terminal", "lin09-commandprompt"},
+        {"notepad", "lin09-notepad"}, // Wine has a program with this name too
         {"write", "lin09-wordpad"}, {"mspaint", "lin09-paint"}, {"pbrush", "lin09-paint"}, {"calc", "lin09-calculator"}, {"control", "lin09-controlpanel"},
         {"taskmgr", "lin09-taskmanager"}, {"wmplayer", "lin09-mediaplayer"}, {"mstsc", "lin09-remotedesktop"}, {"charmap", "lin09-charmap"}, {"magnify", "lin09-magnifier"},
         {"stikynot", "lin09-stickynotes"}, {"mblctr", "lin09-mobilitycenter"}, {"sol", "lin09-solitaire"}, {"winmine", "lin09-minesweeper"}, {"winver", "lin09-help --about"},
@@ -158,9 +163,9 @@ public:
         row->addWidget(m_box, 1);
         body()->addLayout(row);
         body()->addWidget(m_root, 0, Qt::AlignLeft);
-        auto *ok = addButton("OK", true);
-        ok->disconnect(this);
-        connect(ok, &QPushButton::clicked, this, &RunDialog::go);
+        m_ok = addButton("OK", true);
+        m_ok->disconnect(this);
+        connect(m_ok, &QPushButton::clicked, this, &RunDialog::go);
         addButton("Cancel");
         auto *browse = addButton("Browse...");
         browse->disconnect(this);
@@ -170,9 +175,20 @@ public:
                 m_box->setEditText(f.contains(' ') ? '"' + f + '"' : f);
             m_box->setFocus();
         });
-        const auto check = [this, ok] { ok->setEnabled(!m_box->currentText().trimmed().isEmpty()); };
+        const auto check = [this] { m_ok->setEnabled(!m_box->currentText().trimmed().isEmpty()); };
         connect(m_box, &QComboBox::editTextChanged, this, check);
         check();
+        m_box->completer()->popup()->installEventFilter(this);
+    }
+
+protected:
+    /// The list of suggestions keeps the Enter key for itself and only closes. Here it also opens what was typed or chosen.
+    bool eventFilter(QObject *o, QEvent *e) override
+    {
+        const int key = e->type() == QEvent::KeyPress ? static_cast<QKeyEvent *>(e)->key() : 0;
+        if ((key == Qt::Key_Return || key == Qt::Key_Enter) && o == m_box->completer()->popup())
+            QTimer::singleShot(0, m_ok, &QPushButton::click);
+        return Dialog::eventFilter(o, e);
     }
 
 private:
@@ -191,6 +207,7 @@ private:
     KConfig m_file{"lin09-runrc", KConfig::SimpleConfig};
     QStringList m_past;
     QComboBox *m_box = new QComboBox;
+    QPushButton *m_ok = nullptr;
     QCheckBox *m_root = new QCheckBox("Create this task with administrator rights");
 };
 }

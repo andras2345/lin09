@@ -11,6 +11,9 @@ The line "- Part of KB1001001" in the entry says to which update of Lin09 the pa
 gets the address of the article docs/updates/KB1001001.md instead ("More information"). The number is the version (10), the
 build (01) and the update for this build (001).
 
+The programs that can be turned off are packages of their own ("Provides: lin09-program"). They have a notice without a text,
+because Lin09 Update would repeat the text of lin09-apps for each of them that is new on a computer.
+
 Add the file to the site before repomd.xml is signed:
 modifyrepo_c --mdtype=updateinfo updateinfo.xml FOLDER/repodata
 """
@@ -24,9 +27,9 @@ import xml.etree.ElementTree as ET
 ARTICLES = 'https://github.com/andras2345/lin09/blob/main/docs/updates/'
 PART_OF = re.compile(r'^- Part of (KB\d{7})\n?', re.M)
 REBUILT = 'Made again for new versions of the parts of the system that it uses. Nothing else has changed.'
-FIELDS = ('name', 'epoch', 'version', 'release', 'arch', 'src', 'built', 'changes')
+FIELDS = ('name', 'epoch', 'version', 'release', 'arch', 'src', 'built', 'provides', 'changes')
 TAGS = '\x1f'.join(('%{name}', '%{epochnum}', '%{version}', '%{release}', '%{arch}', '%{sourcerpm}', '%{buildtime}',
-                    '[%{changelogtext}\x1d]')) + '\x1e'
+                    '[%{providename}\x1d]', '[%{changelogtext}\x1d]')) + '\x1e'
 
 
 def packages(folder):
@@ -56,11 +59,8 @@ def text_of(package):
     return PART_OF.sub('', text).strip(), number[1]
 
 
-root = ET.Element('updates')
-for source, members in sorted(packages(sys.argv[1]).items()):
-    text, number = text_of(members[0])
-    name = source.removesuffix('.src.rpm')
-    secure = re.search(r'^- Security:', text, re.M)
+def add_notice(root, name, text, number, secure, members):
+    """One update with its packages."""
     update = ET.SubElement(root, 'update', {'from': 'lin09', 'status': 'stable', 'type': 'security' if secure else 'bugfix', 'version': '1'})
     ET.SubElement(update, 'id').text = 'LIN09-' + name.removeprefix('lin09-')
     ET.SubElement(update, 'title').text = name
@@ -75,6 +75,17 @@ for source, members in sorted(packages(sys.argv[1]).items()):
     for p in members:
         entry = ET.SubElement(collection, 'package', {k: p[k] for k in ('name', 'version', 'release', 'epoch', 'arch', 'src')})
         ET.SubElement(entry, 'filename').text = p['filename']
+
+
+root = ET.Element('updates')
+for source, members in sorted(packages(sys.argv[1]).items()):
+    text, number = text_of(members[0])
+    name = source.removesuffix('.src.rpm')
+    secure = re.search(r'^- Security:', text, re.M)
+    programs = [p for p in members if 'lin09-program' in p['provides'].split('\x1d')]
+    add_notice(root, name, text, number, secure, [p for p in members if p not in programs])
+    if programs:
+        add_notice(root, name + '-programs', '', number, secure, programs)
 ET.indent(root)
 print('<?xml version="1.0" encoding="UTF-8"?>')
 print(ET.tostring(root, encoding='unicode'))

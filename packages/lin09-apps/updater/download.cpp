@@ -21,8 +21,10 @@ static const QString store = QStringLiteral("/var/cache/PackageKit"); ///< where
 static constexpr int mostFailures = 16; ///< after so many failed attempts only what is complete gets installed
 static constexpr int mostWaiting = 900; ///< also after so many seconds in all in which nothing came
 static constexpr int mostSilence = 420; ///< and after so many when there was nothing at all, from no source
-static constexpr int noAnswer = 60;     ///< an attempt without a single byte in so many seconds: the server does not answer
+static constexpr int longSilence = 60;  ///< an attempt without a single byte in so many seconds: the server does not answer
 static constexpr int mostStrikes = 3;   ///< a source that failed so often and never gave anything is not asked again
+
+const QString PackageDownload::notSelected = QStringLiteral(", which you did not select.");
 
 static Answer<Transaction::Exit> ended(Transaction *t, QObject *owner)
 {
@@ -86,6 +88,13 @@ void PackageDownload::cancel()
     m_cancelled = true;
     if (m_running)
         m_running->cancel();
+    QTimer::singleShot(0, this, [this] { waited(false); });
+}
+/// Goes on after waiting for another program. @p again: it is worth another try
+void PackageDownload::waited(bool again)
+{
+    if (const auto then = std::exchange(m_wait, {}))
+        then(again);
 }
 
 Task<bool> PackageDownload::run()
@@ -100,8 +109,13 @@ Task<PackageDownload::Result> PackageDownload::work()
     for (bool last = false;;) {
         const auto left = std::count_if(parts.cbegin(), parts.cend(), [](const Part &p) { return !p.left.isEmpty(); });
         const Try all = co_await get(ids());
-        if (all.ok())
-            co_return Done;
+        if (all.ok()) {
+            if (!co_await leaveUnneeded())
+                co_return Done;
+            if (ids().isEmpty())
+                co_return Nothing;
+            continue; // PackageKit gets exactly the others ready
+        }
         if (last || !co_await onlyMissing(all, left == parts.size() - 1))
             co_return Failed;
         Q_EMIT searching(true);
@@ -163,7 +177,7 @@ Task<PackageDownload::Try> PackageDownload::get(QStringList ids)
         Transaction::SigType type;
         QString id, package, source, owner, print;
     };
-    for (;;) {
+    for (int silent = 0, tries = 0;;) {
         Try r;
         r.exit = Transaction::ExitCancelled;
         if (m_cancelled)
@@ -205,6 +219,21 @@ Task<PackageDownload::Try> PackageDownload::get(QStringList ids)
         m_cancelled |= r.exit == Transaction::ExitCancelled;
         if (m_cancelled)
             continue;
+        if (!r.ok() && noAnswer(r.text) && ++silent < 3) { // it is busy with the work of another program
+            co_await Answer<QString>{[this](std::function<void(QString)> then) { startPackageKit(this, then); }};
+            continue;
+        }
+        // PackageKit doesn't wait for another program that is changing packages, and sees no packages after it. Then it even says that all is well.
+        const bool less = r.ok() && std::any_of(ids.cbegin(), ids.cend(), [this](const QString &id) { return !isThere(id); });
+        if ((less || (!r.ok() && (othersWork(r.text) || r.code == Transaction::ErrorPackageNotFound))) && ++tries < 100) {
+            const bool again = co_await Answer<bool>{[this, &r](std::function<void(bool)> then) {
+                m_wait = then;
+                wakePackageKit(this, r.text, [this](bool again) { waited(again); }, [this] { Q_EMIT waiting(true); });
+            }};
+            Q_EMIT waiting(false);
+            if (again || m_cancelled)
+                continue;
+        }
         if (!licenses.isEmpty()) { // the words are shown by the package's own program later
             co_await ended(Daemon::acceptEula(licenses.first()), this);
             continue;
@@ -275,7 +304,7 @@ Task<bool> PackageDownload::onlyMissing(Try t, bool alone)
         co_return false;
     }
 
-    const bool silent = t.seconds >= noAnswer && !t.came;
+    const bool silent = t.seconds >= longSilence && !t.came;
     if (silent) {
         m_waited += t.seconds;
         const Bus network{"org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager"};
@@ -395,6 +424,31 @@ Task<bool> PackageDownload::leaveNeeding()
         if (!found)
             co_return !mixed;
     }
+}
+
+/// Leaves out what is new on this computer and that none of the wanted updates needs. PackageKit passes over it without a word,
+/// so it must not count as installed. False when there is no such update.
+Task<bool> PackageDownload::leaveUnneeded()
+{
+    if (std::none_of(parts.cbegin(), parts.cend(), [](const Part &p) { return p.extra && p.left.isEmpty(); }))
+        co_return false;
+    const auto all = co_await look(ids());
+    bool found = false;
+    for (int i = 0; all && i < parts.size(); ++i) {
+        const QSet<QString> own{parts[i].ids.cbegin(), parts[i].ids.cend()};
+        if (!parts[i].extra || !parts[i].left.isEmpty() || all->intersects(own))
+            continue;
+        QString what = "It is only installed together with another update";
+        for (const auto &o : std::as_const(m_others))
+            if (const auto with = co_await look(o.ids); with && with->intersects(own)) {
+                what = QString("It belongs to \"%1\"").arg(o.name);
+                break;
+            }
+        parts[i].left = what + notSelected;
+        error = QString("\"%1\" was left out. %2").arg(parts[i].name, parts[i].left);
+        found = true;
+    }
+    co_return found;
 }
 
 /// Leaves out everything that is not completely there

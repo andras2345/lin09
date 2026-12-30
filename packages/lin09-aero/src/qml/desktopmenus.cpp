@@ -54,6 +54,8 @@
 using namespace Qt::StringLiterals;
 
 static void command(const QString &program, const QStringList &args = {}) { (new KIO::CommandLauncherJob(program, args))->start(); }
+/// Some programs of Lin09 can be turned off
+static bool there(const QString &program) { return !QStandardPaths::findExecutable(program).isEmpty(); }
 static QIcon icon(const QString &name, const QString &other = {}) { return QIcon::fromTheme(name, QIcon::fromTheme(other)); }
 static void open(const KService::Ptr &program, const QList<QUrl> &urls)
 {
@@ -401,10 +403,11 @@ void DesktopMenus::background(QMenu *m)
         }
     m->addSeparator();
     m->addAction(icon(u"video-display"_s), u"Screen resolution"_s, m, [] { command(u"lin09-controlpanel"_s, {u"display"_s}); });
-    m->addAction(icon(u"lin09-gadgets"_s), u"Gadgets"_s, m, [] {
-        Gadgets::self()->show(true);
-        command(u"lin09-gadgets"_s, {});
-    });
+    if (there(u"lin09-gadgets"_s))
+        m->addAction(icon(u"lin09-gadgets"_s), u"Gadgets"_s, m, [] {
+            Gadgets::self()->show(true);
+            command(u"lin09-gadgets"_s, {});
+        });
     m->addAction(icon(u"lin09-cat-appearance"_s), u"Personalize"_s, m, [] { command(u"lin09-controlpanel"_s, {u"personalization"_s}); });
 }
 
@@ -572,11 +575,12 @@ void DesktopMenus::icons(QMenu *m)
         const auto mime = items[0].determineMimeType();
         if (!path.isEmpty()) {
             const bool picture = mime.name().startsWith("image/"_L1), text = mime.inherits(u"text/plain"_s);
-            if (picture && mime.name() != "image/svg+xml"_L1)
+            const bool document = mime.inherits(u"application/rtf"_s) || mime.name().endsWith("wordprocessingml.document"_L1) || mime.name() == "application/vnd.oasis.opendocument.text"_L1;
+            if (picture && mime.name() != "image/svg+xml"_L1 && there(u"lin09-paint"_s))
                 m->addAction(u"Edit"_s, m, [path] { command(u"lin09-paint"_s, {path}); });
             else if (text)
                 m->addAction(u"Edit"_s, m, [path] { command(u"lin09-notepad"_s, {path}); });
-            m->addAction(u"Print"_s, m, [path] { command(u"lin09-explorer"_s, {u"--do"_s, u"print"_s, path}); })->setVisible(picture || text || mime.name() == "application/pdf"_L1 || mime.inherits(u"application/rtf"_s) || mime.name().endsWith("wordprocessingml.document"_L1) || mime.name() == "application/vnd.oasis.opendocument.text"_L1);
+            m->addAction(u"Print"_s, m, [path] { command(u"lin09-explorer"_s, {u"--do"_s, u"print"_s, path}); })->setVisible(text || mime.name() == "application/pdf"_L1 || (picture && there(u"lin09-photoviewer"_s)) || (document && there(u"lin09-wordpad"_s)));
             if (picture)
                 m->addAction(u"Set as desktop background"_s, m, [path] { command(u"plasma-apply-wallpaperimage"_s, {path}); });
             if (mime.inherits(u"application/zip"_s) || mime.inherits(u"application/x-tar"_s) || mime.inherits(u"application/x-7z-compressed"_s) || mime.name() == "application/vnd.rar"_L1 || mime.name().endsWith("-compressed-tar"_L1))

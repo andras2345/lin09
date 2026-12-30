@@ -369,7 +369,8 @@ private:
         addAction(act("Save as", {}, QKeySequence(Qt::Key_F12), [this] { saveAs("png"); }));
         m->addSeparator();
         m->addAction(act("&Print", "document-print", QKeySequence::Print, [this] { print(); }));
-        m->addAction(act("From s&canner or camera", "scanner", {}, [this] { scan(); }));
+        if (hasProgram("lin09-scan"))
+            m->addAction(act("From s&canner or camera", "scanner", {}, [this] { scan(); }));
         m->addAction(act("Set as desktop &background", "preferences-desktop-wallpaper", {}, [this] {
             const QString dir = QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + "/lin09";
             QDir().mkpath(dir);

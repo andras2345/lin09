@@ -21,6 +21,7 @@ PageView *troubleshootingPage(Panel *panel, const QString &args);
 PageView *troubleshootersPage(Panel *panel, const QString &category);
 PageView *troubleshootingHistoryPage(Panel *panel, const QString &args);
 PageView *deviceManagerPage(Panel *panel, const QString &args);
+PageView *driversPage(Panel *panel, const QString &args);
 PageView *devicesPage(Panel *panel, const QString &args);
 PageView *networkPage(Panel *panel, const QString &args);
 PageView *powerPage(Panel *panel, const QString &args);
@@ -76,6 +77,7 @@ PageView *autoPlayPage(Panel *panel, const QString &args);
 PageView *updatePage(Panel *panel, const QString &args);
 PageView *updateSettingsPage(Panel *panel, const QString &args);
 PageView *updateHistoryPage(Panel *panel, const QString &args);
+PageView *updateSourcesPage(Panel *panel, const QString &args);
 PageView *startedPage(Panel *panel, const QString &args);
 
 /// The networks that this computer is connected to: those at home and at work, or all others

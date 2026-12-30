@@ -15,7 +15,8 @@ struct Source {
     QString name; ///< of the package, or the id of the app
     QString version;
     bool installed = false;
-    QString text() const { return kind == Package ? "Fedora" : "Flathub"; }
+    QString origin = {}; ///< whose package it is: empty for Fedora's
+    QString text() const { return kind == Flatpak ? "Flathub" : origin.isEmpty() ? "Fedora" : origin.startsWith("rpmfusion") ? "RPM Fusion" : origin == "google-chrome" ? "Google" : origin; }
 };
 
 struct Program {
@@ -74,6 +75,8 @@ private:
     QList<Program> m_all;
     QList<Work> m_works;
     QPointer<PackageKit::Transaction> m_transaction;
+    QPointer<QObject> m_wait; ///< for another program that is changing packages
+    int m_tries = 0;
     bool m_loading = false, m_flathub = false, m_fetched = false, m_running = false, m_stopped = false;
 };
 

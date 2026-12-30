@@ -12,6 +12,9 @@ No.
 **Some updates could not be downloaded. What now?**
 Lin09 Update installs all the others. The ones that it left out stay in the list, each with the reason, and it tries them again at the next check. An update that needs one of them is left out as well. A red shield beside the clock means that a security update is missing: [check for updates](settings:update) again a little later. If the same update fails for days, you can hide it: right-click it.
 
+**Where do the updates come from?**
+From the servers of Lin09, Fedora and Flathub. [Download sources](settings:update/3) shows all of them. There you can select more sources, for example RPM Fusion with programs that Fedora leaves out, and choose the server for each one. Other drivers for the graphics card are in [Device Drivers](settings:drivers).
+
 **An update made something worse. What now?**
 Restart the computer. In the first menu you can choose the previous version of the Linux kernel, which helps with most device problems. The [update history](settings:update/2) shows what was installed and when.
 

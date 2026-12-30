@@ -357,7 +357,8 @@ public:
         large << bar->add(act("Copy", "edit-copy", QKeySequence::Copy, [this] { toClipboard(); }), false);
         large << bar->add(act("Print", "document-print", QKeySequence::Print, [this] { print(); }), false);
         large << bar->add(act("Send Snip", "mail-send", {}, [this] { send(); }), false);
-        large << bar->add(act("Edit in Paint", "org.lin09.paint", {}, [this] { paint(); }), false);
+        if (hasProgram("lin09-paint"))
+            large << bar->add(act("Edit in Paint", "org.lin09.paint", {}, [this] { paint(); }), false);
         auto pens = new QMenu(this);
         for (const auto &x : QList<QPair<QString, QRgb>>{{"Red Pen", 0xe02020}, {"Blue Pen", 0x2050d0}, {"Black Pen", 0x101010}, {"Green Pen", 0x209030}})
             connect(pens->addAction(dot(QColor::fromRgb(x.second)), x.first), &QAction::triggered, this, [this, x] { sheet->penColor = QColor::fromRgb(x.second); choose(Sheet::Pen); });

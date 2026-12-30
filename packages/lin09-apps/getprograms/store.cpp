@@ -9,19 +9,27 @@
 #include <AppStreamQt/image.h>
 #include <AppStreamQt/launchable.h>
 #include <AppStreamQt/pool.h>
+#include <AppStreamQt/provided.h>
 #include <AppStreamQt/release-list.h>
 #include <AppStreamQt/screenshot.h>
+#include <AppStreamQt/spdx.h>
 #include <PackageKit/Daemon>
 #include <PackageKit/Details>
 #include <PackageKit/Transaction>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDir>
 #include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QMimeDatabase>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QThread>
 #include <QTimer>
 #include <QUrl>
+#include <fnmatch.h>
 
 using namespace Lin09;
 using PackageKit::Daemon;
@@ -69,6 +77,61 @@ static QString key(QString id)
     return id.toLower();
 }
 
+/// Programs from sources that the user has added or turned on, and that have no catalog, such as Google's for Chrome.
+/// What the packages say about themselves has to do then.
+static void addWithoutCatalog(QList<Program> &all, QHash<QString, int> &known, const QSet<QString> &installed)
+{
+    static const QStringList own{"lin09", "fedora", "updates", "updates-testing", "fedora-cisco-openh264"};
+    static const QRegularExpression notWord("[^a-z0-9]+"), menuEntry("/usr/share/applications/([^/\n]+)\\.desktop");
+    static const QList<std::pair<QString, QString>> kinds{{"Internet", "Network"}, {"Games", "Game"}, {"Multimedia", "AudioVideo"}, {"Graphics", "Graphics"}, {"Productivity", "Office"}, {"Development", "Development"}};
+    const QDir catalogs("/var/cache/swcatalog/xml");
+    const auto sources = QJsonDocument::fromJson(output("dnf5", {"-q", "repo", "list", "--enabled", "--json"}, 20000).toUtf8()).array();
+    for (const auto &x : sources) {
+        const auto id = x.toObject()["id"].toString(), name = x.toObject()["name"].toString();
+        if (own.contains(id) || !catalogs.entryList({id + ".xml*"}).isEmpty())
+            continue;
+        const QChar item(0x1e), part(0x1f);
+        const auto packages = output("dnf5", {"-q", "repoquery", "--repo=" + id, "--latest-limit=1", "--arch=noarch," + QSysInfo::currentCpuArchitecture(), "--file=/usr/share/applications/*.desktop",
+                                              "--qf", item + QStringList{"%{name}", "%{summary}", "%{version}", "%{license}", "%{url}", "%{vendor}", "%{group}", "%{description}", "%{files}"}.join(part)}, 60000);
+        for (const auto &package : packages.split(item, Qt::SkipEmptyParts)) {
+            const auto f = package.split(part);
+            const auto entry = menuEntry.match(f.last());
+            if (f.size() < 9 || !entry.hasMatch())
+                continue;
+            const Source s{Source::Package, f[0], f[2], installed.contains(f[0]), name};
+            int at = known.value(key(s.name), -1);
+            for (auto m = menuEntry.globalMatch(f.last()); m.hasNext() && at < 0;)
+                at = known.value(key(m.next().captured(1)), -1);
+            if (at >= 0) {
+                auto &there = all[at].sources;
+                if (std::none_of(there.begin(), there.end(), [&s](const Source &x) { return x.kind == s.kind && x.name == s.name; }))
+                    there << s;
+                continue;
+            }
+            Program p;
+            p.id = p.launch = entry.captured(1);
+            // "Google Chrome (beta)" is a name, "The web browser from Google" is none
+            const auto words = f[0].toLower().split(notWord, Qt::SkipEmptyParts), summary = f[1].toLower().split(notWord, Qt::SkipEmptyParts);
+            p.name = std::all_of(summary.begin(), summary.end(), [&](const QString &w) { return words.contains(w); }) ? f[1] : f[0].left(1).toUpper() + f[0].mid(1).replace('-', ' ');
+            p.summary = f[1];
+            p.maker = f[5];
+            p.license = f[3];
+            p.free = AppStream::SPDX::isFreeLicense(f[3]);
+            p.web = f[4];
+            p.description = "<p>" + f[7].trimmed().toHtmlEscaped().replace("\n\n", "</p><p>") + "</p>";
+            p.categories = {"Utility"};
+            for (const auto &[group, kind] : kinds)
+                if (f[6].endsWith(group))
+                    p.categories = {kind};
+            p.words = words;
+            p.sources << s;
+            known.insert(key(p.id), all.size());
+            known.insert(key(s.name), all.size());
+            all << p;
+        }
+    }
+}
+
 /// Reads the catalogs. Takes a second or two, so it runs in a thread of its own.
 static QList<Program> readCatalogs()
 {
@@ -82,6 +145,8 @@ static QList<Program> readCatalogs()
     for (const auto &c : box) {
         if (c.kind() != AppStream::Component::KindDesktopApp && c.kind() != AppStream::Component::KindWebApp)
             continue;
+        if (c.packageNames().contains("nvidia-settings") && !packages.contains("nvidia-settings")) // it brings the driver with it, which has a page of its own
+            continue;
         Source s;
         if (const auto b = c.bundle(AppStream::Bundle::KindFlatpak); !b.isEmpty() && b.id().startsWith("app/")) {
             s.kind = Source::Flatpak;
@@ -90,6 +155,8 @@ static QList<Program> readCatalogs()
         } else if (const auto n = c.packageNames(); !n.isEmpty()) {
             s.name = n.first();
             s.installed = packages.contains(s.name);
+            if (c.origin() != "fedora")
+                s.origin = c.origin();
         } else {
             continue;
         }
@@ -119,7 +186,7 @@ static QList<Program> readCatalogs()
         p.summary = c.summary();
         p.maker = c.developer().name();
         p.license = c.projectLicense();
-        p.free = s.kind == Source::Package || c.isFloss(); // Fedora takes nothing else
+        p.free = (s.kind == Source::Package && s.origin.isEmpty()) || c.isFloss(); // Fedora takes nothing else
         p.web = c.url(AppStream::Component::UrlKindHomepage).toString();
         p.description = c.description();
         p.categories = c.categories();
@@ -142,6 +209,7 @@ static QList<Program> readCatalogs()
             known.insert(n, r.size());
         r << p;
     }
+    addWithoutCatalog(r, known, packages);
     std::sort(r.begin(), r.end(), [](const Program &a, const Program &b) { return a.name.localeAwareCompare(b.name) < 0; });
     return r;
 }
@@ -315,6 +383,8 @@ void Store::cancel(const QString &id)
         m_works.first().text = "Stopping...";
         if (m_works.first().source.kind == Source::Flatpak)
             Flathub::stop();
+        else if (m_wait)
+            return delete m_wait, end(false, {});
         else if (m_transaction)
             m_transaction->cancel();
     } else {
@@ -329,6 +399,7 @@ void Store::next()
         return;
     m_running = true;
     m_stopped = false;
+    m_tries = 0;
     auto &w = m_works.first();
     w.text = w.remove ? "Removing..." : "Getting ready...";
     Q_EMIT changed();
@@ -356,11 +427,23 @@ void Store::next()
 
 void Store::package(const Source &s, bool remove)
 {
-    resolve(s.name, remove, this, [this, remove](const QString &id, const QString &why) {
+    const auto failed = [this, s, remove](const QString &why) { // perhaps only because another program is changing packages
+        m_wait = new QObject(this);
+        wakePackageKit(m_wait, why, [=, this](bool again) {
+            m_wait->deleteLater();
+            m_wait = nullptr;
+            again && ++m_tries < 100 ? package(s, remove) : end(false, why);
+        }, [this] {
+            m_works.first().text = "Waiting for another program to finish...";
+            m_works.first().percent = -1;
+            Q_EMIT changed();
+        });
+    };
+    resolve(s.name, remove, this, [this, remove, s, failed](const QString &id, const QString &why) {
         if (m_stopped)
             return end(false, {});
         if (id.isEmpty())
-            return end(false, !why.isEmpty() ? why : remove ? QString("The package is not installed any more.") : QString("Fedora does not offer the package at the moment. Check the internet connection and try again."));
+            return failed(!why.isEmpty() ? why : remove ? QString("The package is not installed any more.") : s.text() + " does not offer the package at the moment. Check the internet connection and try again.");
         auto *t = remove ? Daemon::removePackages({id}, true, true) : Daemon::installPackages({id});
         m_transaction = t;
         const auto tell = [this, t] {
@@ -399,7 +482,7 @@ void Store::package(const Source &s, bool remove)
         };
         connect(t, &Transaction::percentageChanged, this, tell);
         connect(t, &Transaction::statusChanged, this, tell);
-        after(t, this, [this](bool good, const QString &why) { end(good, why); });
+        after(t, this, [this, failed](bool good, const QString &why) { good || m_stopped || noPassword(why) ? end(good, why) : failed(why); });
     }, [this] {
         if (m_works.isEmpty() || m_stopped)
             return;

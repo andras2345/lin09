@@ -17,12 +17,14 @@ public:
     struct Part { ///< one update: it is installed as a whole or not at all
         QString name;
         QStringList ids;
-        QString left = {}; ///< why it was left out, as a sentence; empty when it was not
+        bool extra = false; ///< new on this computer: it is only installed together with an update that needs it
+        QString left = {};  ///< why it was left out, as a sentence; empty when it was not
     };
     enum Result { Done, Cancelled, Failed, Nothing }; ///< Nothing: every update was left out
+    static const QString notSelected;                 ///< the end of the reason when nothing is wrong with an update
 
-    /// @p sizes in bytes, of the packages for which that is known
-    PackageDownload(const QList<Part> &parts, const QHash<QString, qint64> &sizes, QObject *parent) : QObject(parent), parts(parts), m_sizes(sizes) {}
+    /// @p others: the updates that are not wanted. @p sizes in bytes, of the packages for which that is known
+    PackageDownload(const QList<Part> &parts, const QList<Part> &others, const QHash<QString, qint64> &sizes, QObject *parent) : QObject(parent), parts(parts), m_others(others), m_sizes(sizes) {}
     void start() { m_work = run(); }
     void cancel();
 
@@ -34,6 +36,7 @@ public:
 Q_SIGNALS:
     void progress(int percent, bool canCancel); ///< of everything that is not left out; -1: not known
     void searching(bool on);                    ///< for the updates that can't be downloaded
+    void waiting(bool on);                      ///< for another program that is changing packages
     void newKey(const QString &source, const QString &owner, const QString &fingerprint, std::function<void(bool)> answer);
     void finished(PackageDownload::Result result);
 
@@ -61,9 +64,11 @@ private:
     Async::Task<QList<int>> holding(QStringList gone);
     Async::Task<bool> leaveNeeding();
     Async::Task<bool> leaveIncomplete();
+    Async::Task<bool> leaveUnneeded();
     Async::Task<bool> readSizes(QStringList ids);
     Async::Task<bool> readNames();
     void leave(int part, const QStringList &gone);
+    void waited(bool again);
     QString notFrom(const QString &id) const;
     QString needs(int part) const;
     QString belongsTo(int part) const;
@@ -76,7 +81,9 @@ private:
 
     Async::Task<bool> m_work;
     QPointer<PackageKit::Transaction> m_running;
+    std::function<void(bool)> m_wait; ///< goes on after waiting for another program
     bool m_cancelled = false;
+    QList<Part> m_others;
     QHash<QString, qint64> m_sizes;
     QHash<QString, QString> m_names; ///< of the sources, in words
     QSet<QString> m_giving;          ///< sources from which something came

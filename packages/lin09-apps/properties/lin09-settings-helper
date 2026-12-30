@@ -9,6 +9,9 @@
   lin09-settings-helper restart-after-failure yes|no
   lin09-settings-helper memory SIZE            compressed memory: "auto", "none" or a number of megabytes
   lin09-settings-helper variables NAME[=VALUE]...  environment variables for everybody; without a value one goes away
+  lin09-settings-helper sources ID=WHAT...     sources of packages and, as "flatpak:NAME", of apps. WHAT is "on", "off", "add"
+                                               for one of sources.json that is not here yet, the address of the only server to
+                                               use, or "auto" for all servers of the source
 
 What goes wrong is said on the standard output, in one line for the person in front of the computer.
 """
@@ -163,10 +166,53 @@ def variables(*changes):
     write("/etc/environment", "\n".join(lines) + ("\n" if lines else ""))
 
 
+def add_source(name):
+    """Puts a source on the computer in the way that its maker wants. The sources and their addresses are in sources.json."""
+    source = json.loads(read("/usr/share/lin09/sources.json") or "{}").get(name)
+    if not source:
+        fail("This source is not known.")
+    if "file" in source:
+        run("dnf5", "config-manager", "addrepo", f"--from-repofile={source['file']}")
+        return
+    version = re.search(r"^releasever = (\S+)", run("dnf5", "--dump-variables"), re.MULTILINE)[1]
+    run("rpm", "--import", source["key"].replace("$releasever", version))
+    run("dnf5", "-y", "install", "--disablerepo=*", "--setopt=localpkg_gpgcheck=1", source["package"].replace("$releasever", version))
+
+
+def sources(*changes):
+    """dnf5 keeps these changes in a file of its own, so the files of the sources stay as they came."""
+    listed = subprocess.run(["dnf5", "repo", "list", "--all", "--json"], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, env=ENVIRONMENT, check=False)
+    known = {repo["id"] for repo in json.loads(listed.stdout or b"[]")}
+    put, drop, remotes = [], [], []
+    for change in changes:
+        name, _, what = change.partition("=")
+        remote = re.fullmatch(r"flatpak:([A-Za-z0-9_][A-Za-z0-9._-]{0,99})", name)
+        if remote and what in ("on", "off"):
+            remotes.append(("--enable" if what == "on" else "--disable", remote[1]))
+        elif what == "add":
+            add_source(name)
+        elif name not in known:
+            fail("This source is not known.")
+        elif what in ("on", "off"):
+            put.append(f"{name}.enabled={int(what == 'on')}")
+        elif what == "auto":
+            drop += [f"{name}.{key}" for key in ("baseurl", "metalink", "mirrorlist")]
+        elif re.fullmatch(r"https://[A-Za-z0-9.-]+(:\d{1,5})?(/[A-Za-z0-9._~+%$-]*)*", what):
+            put += [f"{name}.baseurl={what}", f"{name}.metalink=", f"{name}.mirrorlist="]
+        else:
+            fail("This is not the address of a server.")
+    if drop:
+        run("dnf5", "config-manager", "unsetopt", *drop)
+    if put:
+        run("dnf5", "config-manager", "setopt", *put)
+    for switch, remote in remotes:
+        run("flatpak", "remote-modify", "--system", switch, remote)
+
+
 def main():
     commands = {
         "time-server": (time_server, 1, 1), "time-sync": (time_sync, 1, 1), "boot-list": (boot_list, 0, 0), "boot-menu": (boot_menu, 2, 2),
-        "restart-after-failure": (restart_after_failure, 1, 1), "memory": (memory, 1, 1), "variables": (variables, 1, 500),
+        "restart-after-failure": (restart_after_failure, 1, 1), "memory": (memory, 1, 1), "variables": (variables, 1, 500), "sources": (sources, 1, 500),
     }
     name, args = (sys.argv[1] if len(sys.argv) > 1 else ""), sys.argv[2:]
     if name not in commands or not commands[name][1] <= len(args) <= commands[name][2]:

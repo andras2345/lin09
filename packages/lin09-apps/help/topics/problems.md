@@ -23,6 +23,8 @@ Wait a minute. Then hold the power button for ten seconds, and turn it on again.
 
 Turn it on and choose the older entry in the first menu. If that does not work either, start from the Lin09 USB drive. **Try Lin09 without installing** lets you copy your files to another drive.
 
+If you chose another driver for the graphics card before that, see [The screen stays black](topic:blackscreen).
+
 ## Ask somebody
 
 See [More support options](topic:support).

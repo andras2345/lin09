@@ -102,7 +102,9 @@ ScreenPicture::Desk::Desk() : background(backgroundNow())
     if (!KConfig("lin09shellrc", KConfig::SimpleConfig).group("Desktop").readEntry("HideGadgets", false))
         for (const auto &v : o["gadgets"].toArray()) {
             const auto g = v.toObject();
-            gadgets << Gadget{g["kind"].toString(), g["text"].toString(), {g["x"].toDouble(), g["y"].toDouble(), g["w"].toDouble(), g["h"].toDouble()}, g["face"].toInt()};
+            const auto kind = g["kind"].toString();
+            if (!QStandardPaths::locate(QStandardPaths::GenericDataLocation, "plasma/plasmoids/org.lin09.gadget." + kind + "/metadata.json").isEmpty()) // they can be turned off
+                gadgets << Gadget{kind, g["text"].toString(), {g["x"].toDouble(), g["y"].toDouble(), g["w"].toDouble(), g["h"].toDouble()}, g["face"].toInt()};
         }
     const auto b = o["bar"].toObject();
     bar = qBound(24, b["height"].toInt(40), 80);

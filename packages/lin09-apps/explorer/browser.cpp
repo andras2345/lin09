@@ -1691,7 +1691,7 @@ void Browser::itemMenu(const QPoint &p)
             m.addAction("Open in Command Prompt", this, [d = one.item.localPath()] { run("lin09-commandprompt", {"--workdir", d}); });
     } else if (single && one.item.isLocalFile()) {
         const auto path = one.item.localPath();
-        if (mime.name().startsWith("image/") && mime.name() != "image/svg+xml")
+        if (mime.name().startsWith("image/") && mime.name() != "image/svg+xml" && hasProgram("lin09-paint"))
             m.addAction("Edit", this, [path] { run("lin09-paint", {path}); });
         else if (mime.inherits("text/plain"))
             m.addAction("Edit", this, [path] { run("lin09-notepad", {path}); });
@@ -1761,15 +1761,16 @@ QStringList Browser::printer(const KFileItem &i)
     const auto n = i.determineMimeType();
     if (!i.isLocalFile())
         return {};
-    if (n.name() == "text/plain" || n.inherits("text/plain"))
-        return {"lin09-notepad", "--print", i.localPath()};
-    if (n.name() == "application/rtf" || n.name() == "text/rtf" || n.name().endsWith("wordprocessingml.document") || n.name() == "application/vnd.oasis.opendocument.text")
-        return {"lin09-wordpad", "--print", i.localPath()};
-    if (n.name().startsWith("image/"))
-        return {"lin09-photoviewer", "--print", i.localPath()};
-    if (n.name() == "application/pdf")
+    QString program;
+    if (n.inherits("application/rtf") || n.name().endsWith("wordprocessingml.document") || n.name() == "application/vnd.oasis.opendocument.text") // "rtf" counts as plain text too
+        program = "lin09-wordpad";
+    else if (n.inherits("text/plain"))
+        program = "lin09-notepad";
+    else if (n.name().startsWith("image/"))
+        program = "lin09-photoviewer";
+    else if (n.name() == "application/pdf")
         return {"lp", i.localPath()};
-    return {};
+    return hasProgram(program) ? QStringList{program, "--print", i.localPath()} : QStringList();
 }
 
 void Browser::print()
@@ -1925,9 +1926,9 @@ void Browser::updateCommands()
             });
         if (folder().isLocalFile() || !sel.isEmpty())
             lazy("Share with", &Browser::fillShareMenu);
-        if ((lib == "pictures" && !dirs) || (pictures && pictures == files))
+        if (((lib == "pictures" && !dirs) || (pictures && pictures == files)) && hasProgram("lin09-photoviewer"))
             button("Slide show", [this] { Files::withPaths(items().isEmpty() ? QList<QUrl>{folder()} : QList<QUrl>(items().urlList()), this, [](const QStringList &p) { run("lin09-photoviewer", {"--slideshow", p[0]}); }); });
-        if (lib == "music" || lib == "videos" || (sounds && sounds == files))
+        if ((lib == "music" || lib == "videos" || (sounds && sounds == files)) && hasProgram("lin09-mediaplayer"))
             button(sel.isEmpty() || dirs ? "Play all" : "Play selection", [this] { Files::withPaths(items().isEmpty() ? roots(m_place) : QList<QUrl>(items().urlList()), this, [](const QStringList &p) { run("lin09-mediaplayer", p); }); });
         if (printable)
             button("Print", [this] { print(); });

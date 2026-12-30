@@ -397,9 +397,9 @@ QList<Check> windowsChecks()
                 return QString();
             return QStringLiteral("Lin09 found no driver for it.");
         }),
-        .advice = "Simple programs work without it. For a graphics card from NVIDIA there is a driver in Get Programs.",
-        .link = "run:lin09-getprograms",
-        .linkText = "Open Get Programs",
+        .advice = "Simple programs work without it. If the card is from NVIDIA, choose NVIDIA's official driver.",
+        .link = "drivers",
+        .linkText = "Open Device Drivers",
     };
     return l;
 }
@@ -436,9 +436,9 @@ static Check drawnByProcessor()
                 answer(ok && (card.contains("llvmpipe") || card.contains("softpipe") || r.contains("Compositing Type: QPainter")) ? QStringLiteral("Lin09 found no driver for the graphics card, or this is a virtual machine.") : QString());
             });
         },
-        .advice = "Lin09 works, but animations are off, and films and games are slow. Install all updates. For a graphics card from NVIDIA there is a driver in Get Programs.",
-        .link = "update",
-        .linkText = "Open Lin09 Update",
+        .advice = "Lin09 works, but animations are off, and films and games are slow. Install all updates in Lin09 Update. If the card is from NVIDIA, choose NVIDIA's official driver.",
+        .link = "drivers",
+        .linkText = "Open Device Drivers",
     };
 }
 

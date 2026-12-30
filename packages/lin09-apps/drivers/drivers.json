@@ -1,0 +1,118 @@
+[
+    {
+        "id": "nvidia",
+        "name": "graphics card",
+        "maker": "NVIDIA",
+        "vendor": "10de",
+        "classes": ["0300", "0302"],
+        "icon": "video-display",
+        "modules": ["nvidia"],
+        "packages": [
+            "akmod-nvidia*", "dkms-nvidia*", "kmod-nvidia*", "libnvidia-*", "nvidia-driver*", "nvidia-kmod-common", "nvidia-libXNVCtrl*",
+            "nvidia-modprobe*", "nvidia-persistenced*", "nvidia-settings*", "nvidia-xconfig*", "xorg-x11-drv-nvidia*"
+        ],
+        "keep": ["libnvidia-container*"],
+        "macros": "/etc/rpm/macros.nvidia-kmod",
+        "options": "rd.driver.blacklist=nouveau,nova_core modprobe.blacklist=nouveau,nova_core",
+        "without": {
+            "title": "Lin09 without the driver from NVIDIA",
+            "options": "module_blacklist=nvidia"
+        },
+        "own": {
+            "name": "Nouveau, the open source driver of Lin09",
+            "text": "Good for everyday work. Slower in games than NVIDIA's official driver."
+        },
+        "none": "The desktop of Lin09 can't work with NVIDIA's official drivers for this graphics card, because they are too old. Lin09 uses Nouveau, the open source driver.",
+        "drivers": [
+            {
+                "id": "nvidia-open",
+                "name": "NVIDIA %1 from RPM Fusion, open kernel module",
+                "text": "NVIDIA's official driver. The part that belongs to the Linux kernel is open source.",
+                "source": "rpmfusion-nonfree-nvidia-driver",
+                "off": ["fedora-nvidia", "fedora-nvidia-580"],
+                "packages": ["akmod-nvidia", "xorg-x11-drv-nvidia"],
+                "more": ["xorg-x11-drv-nvidia-cuda"],
+                "version": "xorg-x11-drv-nvidia",
+                "macro": "_with_kmod_nvidia_open",
+                "chips": "1e00-ffff",
+                "best": "1e00-ffff"
+            },
+            {
+                "id": "nvidia-closed",
+                "name": "NVIDIA %1 from RPM Fusion, closed kernel module",
+                "text": "NVIDIA's official driver, all of it closed source. Try it if you have problems with the open one.",
+                "source": "rpmfusion-nonfree-nvidia-driver",
+                "off": ["fedora-nvidia", "fedora-nvidia-580"],
+                "packages": ["akmod-nvidia", "xorg-x11-drv-nvidia"],
+                "more": ["xorg-x11-drv-nvidia-cuda"],
+                "version": "xorg-x11-drv-nvidia",
+                "macro": "_without_kmod_nvidia_detect",
+                "chips": "1e00-28ff"
+            },
+            {
+                "id": "nvidia-negativo17",
+                "name": "NVIDIA %1 from negativo17",
+                "text": "NVIDIA's official driver with the open kernel module, in packages from another maker.",
+                "source": "fedora-nvidia",
+                "off": ["rpmfusion-nonfree-nvidia-driver", "fedora-nvidia-580"],
+                "hide": ["rpmfusion-nonfree", "rpmfusion-nonfree-updates", "rpmfusion-nonfree-updates-testing"],
+                "packages": ["akmod-nvidia", "nvidia-driver"],
+                "more": ["nvidia-driver-cuda", "nvidia-settings"],
+                "more32": ["nvidia-driver-libs.i686"],
+                "version": "nvidia-driver",
+                "chips": "1e00-ffff"
+            },
+            {
+                "id": "nvidia-580",
+                "name": "NVIDIA %1 from RPM Fusion, the older long-term version",
+                "text": "NVIDIA's official driver. It still gets corrections and also works with cards from 2014 to 2018.",
+                "source": "rpmfusion-nonfree",
+                "off": ["fedora-nvidia", "fedora-nvidia-580"],
+                "packages": ["akmod-nvidia-580xx", "xorg-x11-drv-nvidia-580xx"],
+                "more": ["xorg-x11-drv-nvidia-580xx-cuda"],
+                "version": "xorg-x11-drv-nvidia-580xx",
+                "chips": "1340-28ff 2901 2941 29bb 2b85-2b8c 2bb1-2bb9 2c02-2c05 2c18-2c19 2c31-2c39 2c58-2c59 2c77-2c79 2d04-2d05 2d18-2d19 2d30 2d39 2d58-2d59 2d79 2d83 2d98 2db8-2db9 2dd8 2df9 2e12 2f04 2f18 2f38 2f58 3182 31c2-31c3",
+                "best": "1340-1dff"
+            },
+            {
+                "id": "nvidia-580-negativo17",
+                "name": "NVIDIA %1 from negativo17, the older long-term version",
+                "text": "NVIDIA's official driver with the closed kernel module, in packages from another maker.",
+                "source": "fedora-nvidia-580",
+                "off": ["rpmfusion-nonfree-nvidia-driver", "fedora-nvidia"],
+                "hide": ["rpmfusion-nonfree", "rpmfusion-nonfree-updates", "rpmfusion-nonfree-updates-testing"],
+                "packages": ["akmod-nvidia", "nvidia-driver"],
+                "more": ["nvidia-driver-cuda", "nvidia-settings"],
+                "more32": ["nvidia-driver-libs.i686"],
+                "version": "nvidia-driver",
+                "chips": "1340-28ff"
+            }
+        ]
+    },
+    {
+        "id": "broadcom",
+        "name": "wireless network adapter",
+        "maker": "Broadcom",
+        "vendor": "14e4",
+        "classes": ["0280"],
+        "icon": "network-wireless",
+        "modules": ["wl"],
+        "packages": ["akmod-wl", "kmod-wl*", "broadcom-wl"],
+        "own": {
+            "name": "The open source drivers of Lin09",
+            "text": "They do not support all Wi-Fi cards from Broadcom."
+        },
+        "drivers": [
+            {
+                "id": "broadcom-wl",
+                "name": "Broadcom %1 from RPM Fusion",
+                "text": "Broadcom's official driver. It is closed source, and Broadcom has made no new version since 2015.",
+                "source": "rpmfusion-nonfree",
+                "packages": ["akmod-wl", "broadcom-wl"],
+                "version": "akmod-wl",
+                "chips": "4311-4313 4315 4328-4329 432a-432d 4331 4353 4357-4359 4365 43a0 43b1 4727",
+                "best": "4365 43a0 43b1"
+            }
+        ]
+    }
+]

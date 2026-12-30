@@ -10,7 +10,8 @@
 #include <PackageKit/Details>
 #include <PackageKit/Offline>
 #include <PackageKit/Transaction>
-#include <QDBusPendingCallWatcher>
+#include <QDBusConnection>
+#include <QDBusConnectionInterface>
 #include <QDir>
 #include <QFile>
 #include <QJsonArray>
@@ -36,7 +37,7 @@ static KConfigGroup stateGroup()
     return c->group("State");
 }
 static KConfigGroup settingsGroup() { return KSharedConfig::openConfig("lin09-updaterc", KConfig::SimpleConfig)->group("Settings"); }
-/// The page "More update settings" and Discover use this file
+/// Discover, the program of KDE for this, uses the same file
 static KConfigGroup sharedGroup() { return KSharedConfig::openConfig("PlasmaDiscoverUpdates")->group("Global"); }
 
 namespace UpdateSettings
@@ -108,6 +109,8 @@ bool Update::important() const
     return true;
 }
 
+bool Update::failed() const { return !left.isEmpty() && !left.endsWith(PackageDownload::notSelected); }
+
 /// Packages whose own name says little
 static QString knownName(const QString &source)
 {
@@ -135,6 +138,8 @@ static QString knownName(const QString &source)
 }
 
 static bool isOwn(const QString &source) { return source.startsWith("lin09-"); }
+/// The parts of NVIDIA's driver have sources of their own, but only work together
+static bool isNvidia(const QString &source) { return source.contains("nvidia"); }
 
 QString Updater::kbNumber(const QStringList &texts)
 {
@@ -162,6 +167,11 @@ static QHash<QString, QPair<QString, QString>> menuNames(const QString &owners, 
 
 // ---------------------------------------------------------------- the search
 
+/// The program that searches has this name on the bus. The icon in the taskbar and the Control Panel are two programs, and when
+/// both search at once, PackageKit answers neither of them for a while.
+static const QString searching = QStringLiteral("org.lin09.UpdateSearch");
+static constexpr int patience = 20 * 60000; ///< a search waits so long for another program that changes packages
+
 Updater *Updater::self()
 {
     static auto *u = new Updater;
@@ -170,6 +180,11 @@ Updater *Updater::self()
 Updater::Updater() : QObject(qApp)
 {
     packagesMayAsk();
+    if (auto *bus = QDBusConnection::sessionBus().interface())
+        connect(bus, &QDBusConnectionInterface::serviceRegistered, this, [this](const QString &name) {
+            if (name == searching && m_turn)
+                std::exchange(m_turn, {})();
+        });
     connect(Daemon::global()->offline(), &Offline::changed, this, [this] {
         if (Daemon::global()->offline()->updateTriggered() && (m_state == Unknown || m_state == UpToDate || m_state == Available)) {
             readLeft();
@@ -180,6 +195,8 @@ Updater::Updater() : QObject(qApp)
 }
 void Updater::set(State s)
 {
+    if (auto *bus = QDBusConnection::sessionBus().interface(); bus && m_state == Checking && s != Checking)
+        m_turn = {}, bus->unregisterService(searching);
     m_state = s;
     Q_EMIT changed();
 }
@@ -197,7 +214,7 @@ QList<Update *> Updater::list(bool important, bool withHidden)
 
 void Updater::fail(const QString &what, const QString &text, bool checking)
 {
-    error = what, errorText = text.trimmed(), failedChecking = checking;
+    error = what, errorText = plainError(text.trimmed()), failedChecking = checking;
     static const QList<int> network{Transaction::ErrorNoNetwork, Transaction::ErrorPackageDownloadFailed, Transaction::ErrorRepoNotAvailable, Transaction::ErrorNoMoreMirrorsToTry, Transaction::ErrorCannotFetchSources, Transaction::ErrorNoCache};
     if (Daemon::global()->networkState() == Daemon::NetworkOffline && (network.contains(m_code) || text.contains("cacheonly")))
         errorText = "Your computer is not connected to the Internet. Connect it and try again.";
@@ -215,22 +232,20 @@ void Updater::check(bool lookOnline)
     m_cancelled = false;
     m_open = 3;
     note.clear();
+    m_others = false;
+    m_since.start();
     QTimer::singleShot(20000, this, [this, round = ++m_round] {
-        if (round != m_round || m_state != Checking)
+        if (round != m_round || m_state != Checking || m_others)
             return;
         note = "The lists of all packages are downloaded first. This can take a few minutes.";
         Q_EMIT progress();
     });
     set(Checking);
-    startPackageKit(this, [this, lookOnline](const QString &wrong) {
-        if (!wrong.isEmpty())
-            return fail("Lin09 could not search for new updates", wrong, true);
-        if (!lookOnline)
+    takeTurn([this, lookOnline, begun = QDateTime::currentDateTime()] {
+        if (!lookOnline || checked() > begun) // another program has just looked on the Internet
             return findPackages();
-        auto *t = Daemon::refreshCache(true);
-        connect(t, &Transaction::errorCode, this, [this](Transaction::Error e, const QString &d) { m_code = e, errorText = d; });
-        connect(t, &Transaction::finished, this, [this](Transaction::Exit e) {
-            if (e != Transaction::ExitSuccess)
+        ask([] { return Daemon::refreshCache(true); }, [this](bool ok) {
+            if (!ok)
                 return fail("Lin09 could not search for new updates", errorText, true);
             auto g = stateGroup();
             g.writeEntry("Checked", QDateTime::currentDateTime(), KConfig::Notify);
@@ -243,55 +258,107 @@ void Updater::check(bool lookOnline)
     findFirmware(lookOnline);
 }
 
+/// Calls @p then when no other program of this user searches for updates
+void Updater::takeTurn(std::function<void()> then)
+{
+    m_turn = std::move(then);
+    auto *bus = QDBusConnection::sessionBus().interface();
+    if (!bus || bus->registerService(searching, QDBusConnectionInterface::QueueService) != QDBusConnectionInterface::ServiceQueued)
+        std::exchange(m_turn, {})();
+}
+
+/// The page says when this waits for another program that is changing packages
+void Updater::setWaits(bool on)
+{
+    if (on == m_others)
+        return;
+    m_others = on;
+    note = on ? "Another program is installing or removing programs. Lin09 Update waits until it has finished." : "";
+    Q_EMIT progress();
+}
+
+/// Asks PackageKit something that changes no packages, again when other work keeps it from answering in time
+void Updater::ask(std::function<Transaction *()> question, std::function<void(bool)> then, int times)
+{
+    startPackageKit(this, [=, this](const QString &wrong) {
+        m_code = 0, errorText = wrong;
+        if (!wrong.isEmpty())
+            return then(false);
+        auto *t = question();
+        connect(t, &Transaction::errorCode, this, [this](Transaction::Error e, const QString &d) { m_code = e, errorText = d; });
+        connect(t, &Transaction::finished, this, [=, this](Transaction::Exit e) {
+            const bool failed = e != Transaction::ExitSuccess, others = failed && othersWork(errorText) && m_since.elapsed() < patience;
+            setWaits(others);
+            if (others)
+                return QTimer::singleShot(5000, this, [=, this] { ask(question, then, times); });
+            if (failed && times > 1 && noAnswer(errorText))
+                return ask(question, then, times - 1);
+            then(!failed);
+        });
+    });
+}
+
 void Updater::findPackages()
 {
-    auto *t = Daemon::getUpdates();
-    connect(t, &Transaction::package, this, [this](Transaction::Info info, const QString &id, const QString &summary) { m_found[id] = {id, summary, {}, int(info), 0, {}, {}}; });
-    connect(t, &Transaction::errorCode, this, [this](Transaction::Error e, const QString &d) { m_code = e, errorText = d; });
-    connect(t, &Transaction::finished, this, [this](Transaction::Exit e) {
-        if (e != Transaction::ExitSuccess)
-            return fail("Lin09 could not search for new updates", errorText, true);
-        if (m_found.isEmpty())
-            return partDone();
-        // sizes, texts, and which packages belong together
-        auto *left = new int(3);
-        const auto one = [this, left] {
-            if (--*left)
-                return;
-            delete left;
-            runLater(this, "rpm", {"-qa", "--qf", "%{NAME}\\t%{SOURCERPM}\\n"}, [this](int, const QString &out) {
-                QHash<QString, QString> sources;
-                static const QRegularExpression tail("-[^-]+-[^-]+\\.src\\.rpm$");
-                for (const auto &l : out.split('\n'))
-                    if (const int i = l.indexOf('\t'); i > 0)
-                        sources.insert(l.left(i), l.mid(i + 1).remove(tail));
-                groupPackages(sources);
-            });
-        };
-        const auto ids = m_found.keys();
-        auto *d = Daemon::getDetails(ids);
-        connect(d, &Transaction::details, this, [this](const PackageKit::Details &v) {
+    const auto list = [this] {
+        auto *t = Daemon::getUpdates();
+        connect(t, &Transaction::package, this, [this](Transaction::Info info, const QString &id, const QString &summary) { m_found[id] = {id, summary, {}, int(info), 0, {}, {}}; });
+        return t;
+    };
+    const auto sizes = [this] {
+        auto *t = Daemon::getDetails(m_found.keys());
+        connect(t, &Transaction::details, this, [this](const PackageKit::Details &v) {
             if (m_found.contains(v.packageId()))
                 m_found[v.packageId()].size = v.value("download-size", v.value("size")).toLongLong();
         });
-        connect(d, &Transaction::finished, this, one);
-        auto *u = Daemon::getUpdatesDetails(ids);
-        connect(u, &Transaction::updateDetail, this, [this](const QString &id, const QStringList &, const QStringList &, const QStringList &vendor, const QStringList &bugs, const QStringList &cves, Transaction::Restart, const QString &text, const QString &, Transaction::UpdateState, const QDateTime &issued, const QDateTime &) {
+        return t;
+    };
+    const auto texts = [this] {
+        auto *t = Daemon::getUpdatesDetails(m_found.keys());
+        connect(t, &Transaction::updateDetail, this, [this](const QString &id, const QStringList &, const QStringList &, const QStringList &vendor, const QStringList &bugs, const QStringList &cves, Transaction::Restart, const QString &text, const QString &, Transaction::UpdateState, const QDateTime &issued, const QDateTime &) {
             if (!m_found.contains(id))
                 return;
             auto &f = m_found[id];
             f.text = text.trimmed(), f.date = issued.date(), f.links = cves + vendor + bugs;
         });
-        connect(u, &Transaction::finished, this, one);
-        // is something ready from the last time?
-        auto *off = Daemon::global()->offline();
-        if (!off->updatePrepared()) {
-            m_ready.clear();
-            one();
-        } else {
-            connect(off, &Offline::preparedUpdates, this, [this, one](const QStringList &l) { m_ready = l, one(); }, Qt::SingleShotConnection);
-            off->getPrepared();
-        }
+        return t;
+    };
+    // which packages belong together
+    const auto group = [this] {
+        errorText.clear();
+        runLater(this, "rpm", {"-qa", "--qf", "%{NAME}\\t%{SOURCERPM}\\n"}, [this](int, const QString &out) {
+            QHash<QString, QString> sources;
+            static const QRegularExpression tail("-[^-]+-[^-]+\\.src\\.rpm$");
+            for (const auto &l : out.split('\n'))
+                if (const int i = l.indexOf('\t'); i > 0)
+                    sources.insert(l.left(i), l.mid(i + 1).remove(tail));
+            groupPackages(sources);
+        });
+    };
+    ask(list, [=, this](bool ok) {
+        if (!ok)
+            return fail("Lin09 could not search for new updates", errorText, true);
+        if (m_found.isEmpty())
+            return nothingNew();
+        ask(sizes, [=, this](bool) { ask(texts, [=, this](bool) { readPrepared(group); }); });
+    });
+}
+
+/// There are no updates, or PackageKit sees no packages at all
+void Updater::nothingNew()
+{
+    wakePackageKit(this, {}, [this](bool again) {
+        setWaits(false);
+        again ? findPackages() : partDone();
+    }, [this] { setWaits(true); });
+}
+
+/// What PackageKit has ready to install. (The question of its library would never end when the answer takes long.)
+void Updater::readPrepared(std::function<void()> then)
+{
+    Bus{"org.freedesktop.PackageKit", "/org/freedesktop/PackageKit"}.later(this, "org.freedesktop.PackageKit.Offline", "GetPrepared", {}, [this, then](const QDBusMessage &m) {
+        m_ready = m.type() == QDBusMessage::ReplyMessage ? m.arguments().value(0).toStringList() : QStringList();
+        then();
     });
 }
 
@@ -312,12 +379,13 @@ void Updater::groupPackages(const QHash<QString, QString> &sources)
         QHash<QString, QStringList> groups;
         for (const auto &f : std::as_const(m_found)) {
             const auto package = Daemon::packageName(f.id), source = sources.value(package, package);
-            groups[isOwn(source) ? QStringLiteral("\nlin09") : f.text.isEmpty() ? "\n" + source : f.date.toString(Qt::ISODate) + f.text] << f.id;
+            groups[isOwn(source) ? QStringLiteral("\nlin09") : isNvidia(source) ? QStringLiteral("\nnvidia") : f.text.isEmpty() ? "\n" + source : f.date.toString(Qt::ISODate) + f.text] << f.id;
         }
         for (const auto &ids : std::as_const(groups)) {
             Update u;
             u.ids = ids;
             std::sort(u.ids.begin(), u.ids.end());
+            u.extra = std::none_of(ids.cbegin(), ids.cend(), [&](const QString &id) { return sources.contains(Daemon::packageName(id)); });
             QHash<QString, QStringList> bySource;
             QMap<QString, QString> texts; // by source
             int level = 9;
@@ -326,7 +394,8 @@ void Updater::groupPackages(const QHash<QString, QString> &sources)
                 const auto package = Daemon::packageName(id);
                 const auto source = sources.value(package, package);
                 bySource[source] << id;
-                texts[source] = f.text;
+                if (!f.text.isEmpty()) // see scripts/update-texts.py
+                    texts[source] = f.text;
                 u.packages << package + " " + Daemon::packageVersion(id).section(':', -1);
                 u.size += f.size;
                 const int k = f.info == Transaction::InfoSecurity || f.info == Transaction::InfoCritical ? Update::Security : f.info == Transaction::InfoBugfix || f.info == Transaction::InfoImportant ? Update::Fix : Update::Feature;
@@ -379,6 +448,9 @@ void Updater::groupPackages(const QHash<QString, QString> &sources)
                 for (auto i = texts.cbegin(); i != texts.cend(); ++i)
                     if (!i.value().isEmpty())
                         u.text += (u.text.isEmpty() ? "**" : "\n\n**") + knownName(i.key()) + "**\n\n" + i.value();
+            } else if (isNvidia(main)) {
+                main = "nvidia", u.name = "NVIDIA's graphics driver", u.icon = "lin09-chip";
+                u.summary = "The official driver for graphics cards from NVIDIA";
             }
             u.key = "package:" + (kde ? QStringLiteral("kde") : main);
             m_packages << u;
@@ -499,7 +571,7 @@ void Updater::hide(const QString &key, bool on)
         set(count(true) + count(false) ? Available : UpToDate);
 }
 
-// ---------------------------------------------------------------- what could not be downloaded
+// ---------------------------------------------------------------- what was left out
 
 QList<Update *> Updater::leftOut()
 {
@@ -512,7 +584,8 @@ QList<Update *> Updater::leftOut()
 QString Updater::leftOutTitle(const QList<Update *> &l)
 {
     const int n = l.size(), security = std::count_if(l.cbegin(), l.cend(), [](const Update *u) { return u->kind == Update::Security; });
-    const auto text = QString("%1 %2 could not be downloaded").arg(n).arg(QString(security == n ? "security update" : "update") + (n == 1 ? "" : "s"));
+    const bool failed = std::all_of(l.cbegin(), l.cend(), [](const Update *u) { return u->failed(); });
+    const auto text = QString("%1 %2 %3").arg(n).arg(QString(security == n ? "security update" : "update") + (n == 1 ? "" : "s"), failed ? "could not be downloaded" : n == 1 ? "was left out" : "were left out");
     return security && security < n ? text + QString(", %1 of them for security").arg(security) : text;
 }
 bool Updater::leftOutIsNew()
@@ -536,7 +609,7 @@ void Updater::saveLeft()
     state.config()->deleteGroup("Left");
     auto g = state.config()->group("Left");
     for (const auto &u : std::as_const(updates))
-        if (!u.left.isEmpty())
+        if (u.failed())
             g.writeEntry(u.key, QStringList{u.version, u.left, u.kind == Update::Security ? "security" : ""}); // the Action Center reads this too
     g.config()->syncNow();
 }
@@ -614,14 +687,18 @@ void Updater::work(bool plan)
 void Updater::packagesNow(bool plan)
 {
     QList<int> which;
-    QList<PackageDownload::Part> parts;
+    QList<PackageDownload::Part> parts, others;
     for (int i = 0; i < updates.size(); ++i)
-        if (const auto &u = updates[i]; !u.hidden && u.chosen && u.kind < Update::App)
-            which << i, parts << PackageDownload::Part{u.title(), u.ids};
+        if (const auto &u = updates[i]; u.kind < Update::App) {
+            const bool wanted = !u.hidden && u.chosen;
+            (wanted ? parts : others) << PackageDownload::Part{u.title(), u.ids, u.extra};
+            if (wanted)
+                which << i;
+        }
     QHash<QString, qint64> sizes;
     for (const auto &f : std::as_const(m_found))
         sizes.insert(f.id, f.size);
-    auto *d = new PackageDownload(parts, sizes, this);
+    auto *d = new PackageDownload(parts, others, sizes, this);
     m_download = d;
     downloading = true;
     const auto take = [this, d, which, plan] {
@@ -636,6 +713,13 @@ void Updater::packagesNow(bool plan)
     };
     say(false);
     connect(d, &PackageDownload::searching, this, say);
+    connect(d, &PackageDownload::waiting, this, [this, was = QString()](bool on) mutable {
+        if (on)
+            was = std::exchange(phase, "Waiting for another program to finish...");
+        else if (!was.isEmpty())
+            phase = std::exchange(was, {});
+        Q_EMIT progress();
+    });
     connect(d, &PackageDownload::progress, this, [this](int p, bool c) {
         percent = p, canCancel = c;
         Q_EMIT progress();
@@ -669,8 +753,7 @@ void Updater::packagesNow(bool plan)
 /// PackageKit installs what it has ready. That must be what was downloaded now, not less and not more.
 void Updater::packagesReady(const QStringList &ids, bool plan)
 {
-    Bus{"org.freedesktop.PackageKit", "/org/freedesktop/PackageKit"}.later(this, "org.freedesktop.PackageKit.Offline", "GetPrepared", {}, [this, ids, plan](const QDBusMessage &m) {
-        m_ready = m.type() == QDBusMessage::ReplyMessage ? m.arguments().value(0).toStringList() : QStringList();
+    readPrepared([this, ids, plan] {
         if (QSet<QString>(ids.cbegin(), ids.cend()) != QSet<QString>(m_ready.cbegin(), m_ready.cend()))
             return fail("Updates were not installed", "The update service has other packages ready than the chosen ones.", false);
         planNow(plan);
@@ -688,11 +771,9 @@ void Updater::planNow(bool plan)
     canCancel = false;
     percent = -1;
     Q_EMIT progress();
-    auto *w = new QDBusPendingCallWatcher(Daemon::global()->offline()->trigger(Offline::ActionReboot), this);
-    connect(w, &QDBusPendingCallWatcher::finished, this, [this, w] {
-        w->deleteLater();
-        if (w->isError())
-            return fail("Updates were not installed", w->error().message(), false);
+    Bus{"org.freedesktop.PackageKit", "/org/freedesktop/PackageKit"}.later(this, "org.freedesktop.PackageKit.Offline", "Trigger", {"reboot"}, [this](const QDBusMessage &m) {
+        if (m.type() == QDBusMessage::ErrorMessage)
+            return fail("Updates were not installed", m.errorMessage(), false);
         m_needRestart = m_planned = true;
         appsNow();
     });

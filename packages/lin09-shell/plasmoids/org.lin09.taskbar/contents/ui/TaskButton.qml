@@ -18,9 +18,11 @@ Item {
     readonly property color light: Shell.iconColor(model.decoration)
     readonly property string title: model.AppName || model.display || ""
 
+    readonly property bool missing: model.IsLauncher === true && !model.AppId // uninstalled: the button comes back with the program
     readonly property bool named: bar.labels && running && width > 60
     x: { if (dragging) return dragX; bar.looked; return bar.startOf(index); }
-    width: bar.labels && running ? bar.wide : bar.slot; height: bar.height
+    width: missing ? 0 : bar.labels && running ? bar.wide : bar.slot; height: bar.height
+    visible: !missing
     z: dragging ? 10 : 0
     property bool dragging: false
     property real dragX: 0

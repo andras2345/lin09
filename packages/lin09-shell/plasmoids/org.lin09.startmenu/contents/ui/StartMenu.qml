@@ -148,7 +148,7 @@ AeroPopup {
             case "start": pin ? favorites.removeFavorite(favoriteId) : favorites.addFavorite(favoriteId); break;
             case "desktop": Shell.command("lin09-explorer", ["--do", "desktop", id]); break;
             case "Run as administrator": Shell.command("lin09-explorer", ["--do", "admin", id]); done(); break;
-            case "Uninstall": Shell.command("lin09-controlpanel", ["programs"]); done(); break;
+            case "Uninstall": Shell.command("lin09-controlpanel", [id.startsWith("org.lin09.") ? "features?" + id : "programs"]); done(); break;
             case "Properties": Shell.command("lin09-explorer", ["--do", "properties", id]); done(); break;
             default: Shell.runAction(id, key.slice(7)); done();
             }

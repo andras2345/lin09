@@ -241,12 +241,24 @@ private:
             go(what);
         else if (kind == "settings")
             run("lin09-controlpanel", {what});
-        else if (kind == "run") {
-            auto l = KShell::splitArgs(what);
-            if (l.isEmpty() || !run(l.takeFirst(), KShell::splitArgs(what).mid(1)))
-                message(this, windowTitle(), "This program is not installed", "It may have been removed.");
-        } else
+        else if (kind == "run")
+            start(KShell::splitArgs(what));
+        else
             QDesktopServices::openUrl(QUrl(u));
+    }
+    void start(QStringList command)
+    {
+        const auto program = command.isEmpty() ? QString() : command.takeFirst();
+        // some programs of Lin09 can be turned off. The card games are one program, but each has its own box.
+        const bool cards = program == "lin09-solitaire";
+        const auto file = "org.lin09." + (!cards ? program.section('-', 1) : command.contains("freecell") ? "freecell" : command.contains("spider") ? "spidersolitaire" : "solitaire") + ".desktop";
+        const bool off = cards && QStandardPaths::locate(QStandardPaths::ApplicationsLocation, file).isEmpty();
+        if (!off && run(program, command))
+            return;
+        if (!program.startsWith("lin09-"))
+            return message(this, windowTitle(), "This program is not installed", "It may have been removed.");
+        if (ask(this, windowTitle(), "This program is turned off", "You can turn it on again in Lin09 Features.", {"Open Lin09 Features", "Cancel"}) == 0)
+            run("lin09-controlpanel", {"features?" + file});
     }
     const Topic *topic(const QString &id) const
     {

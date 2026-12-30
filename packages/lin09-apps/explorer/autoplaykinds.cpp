@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 #include "autoplaykinds.h"
+#include "app.h"
 #include <KApplicationTrader>
 #include <KConfigGroup>
 #include <KDesktopFile>
@@ -85,10 +86,11 @@ Action action(const QString &id, const QString &of)
         return {id, "Take no action", {}, "dialog-cancel"};
     if (id == "explorer")
         return {id, k.device ? "Open device to view files" : "Open folder to view files", "Explorer", "org.lin09.explorer"};
-    if (id == "photoviewer")
-        return {id, "View pictures", "Photo Viewer", "org.lin09.photoviewer"};
-    if (id == "mediaplayer")
-        return {id, k.verb.isEmpty() ? "Play" : k.verb, "Media Player", "org.lin09.mediaplayer"};
+    if (id == "photoviewer" || id == "mediaplayer") {
+        if (!Lin09::hasProgram("lin09-" + id)) // turned off
+            return {};
+        return id == "photoviewer" ? Action{id, "View pictures", "Photo Viewer", "org.lin09.photoviewer"} : Action{id, k.verb.isEmpty() ? "Play" : k.verb, "Media Player", "org.lin09.mediaplayer"};
+    }
     if (const auto s = KService::serviceByStorageId(id))
         return {id, k.verb.isEmpty() ? "Open" : k.verb, s->name(), s->icon()};
     return {};
@@ -105,6 +107,7 @@ QList<Action> actions(const QString &of)
         for (const auto &s : KApplicationTrader::queryByMimeType(type))
             if (!s->noDisplay())
                 l << action(s->storageId(), of);
+    l.removeIf([](const Action &a) { return a.id.isEmpty(); });
     return l;
 }
 }

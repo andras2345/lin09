@@ -13,12 +13,13 @@ PlasmoidItem {
     preferredRepresentation: fullRepresentation
     Plasmoid.constraintHints: Plasmoid.CanFillArea
     Plasmoid.backgroundHints: PlasmaCore.Types.NoBackground
-    readonly property int count: tasksModel.count
+    readonly property int count: tasksModel.count - missing
     readonly property int combine: Plasmoid.configuration.combine
     readonly property bool labels: combine > 0 // names beside the icons
     readonly property int normal: height < 36 ? 46 : 62
     readonly property int slot: Math.min(normal, Math.max(34, count > 0 && !labels ? Math.floor(width / count) : normal))
     property int looked: 0 // goes up when buttons come and go
+    readonly property int missing: { looked; let n = 0; for (let i = 0; i < buttons.count; i++) if (buttons.itemAt(i)?.missing) n++; return n; }
     readonly property int running: { looked; let n = 0; for (let i = 0; i < buttons.count; i++) if (buttons.itemAt(i)?.running) n++; return n; }
     readonly property int wide: !labels || !running ? slot : Math.max(44, Math.min(165, Math.floor((width - (count - running) * slot) / running)))
     Layout.fillWidth: true
@@ -126,15 +127,16 @@ PlasmoidItem {
     }
 
     TaskShortcuts {
-        onActivate: index => { if (index < root.count) root.press(index, 0); }
+        onActivate: index => { const l = root.seen(); if (index < l.length) root.press(l[index], 0); }
         onStep: {
-            let i = root.stepped + 1;
-            if (i >= root.count) i = 0;
-            root.stepped = i;
-            previews.show(buttons.itemAt(i), true);
+            const l = root.seen();
+            if (!l.length) return;
+            root.stepped = (root.stepped + 1) % l.length;
+            previews.show(buttons.itemAt(l[root.stepped]), true);
         }
     }
     property int stepped: -1
+    function seen() { return [...Array(buttons.count).keys()].filter(i => !buttons.itemAt(i)?.missing); }
 
     Item {
         id: strip
@@ -153,7 +155,7 @@ PlasmoidItem {
     // order while a button is dragged
     function dragTo(from, x) {
         let to = 0;
-        while (to < count - 1 && startOf(to + 1) <= x) to++;
+        while (to < buttons.count - 1 && startOf(to + 1) <= x) to++;
         if (to !== from) { tasksModel.move(from, to); return to; }
         return from;
     }

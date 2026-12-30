@@ -62,8 +62,7 @@ Page summary()
     r << QStringList{"Main Board", (dmi("board_vendor") + " " + dmi("board_name")).trimmed()};
     const bool uefi = QFile::exists("/sys/firmware/efi");
     r << QStringList{"BIOS Mode", uefi ? "UEFI" : "Legacy"};
-    QFile secure("/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c");
-    r << QStringList{"Secure Boot", !uefi ? "Not supported" : secure.open(QIODevice::ReadOnly) && secure.readAll().endsWith('\1') ? "On" : "Off"};
+    r << QStringList{"Secure Boot", !uefi ? "Not supported" : secureBoot() == 1 ? "On" : "Off"};
     r << QStringList{"Boot Device", output("findmnt", {"-no", "SOURCE", "/boot"}).trimmed()} << QStringList{"System Device", output("findmnt", {"-no", "SOURCE", "/"}).trimmed()};
     r << QStringList{"Locale", QLocale().nativeLanguageName() + " (" + QLocale().name() + ")"} << QStringList{"User Name", qEnvironmentVariable("USER")} << QStringList{"Time Zone", QTimeZone::systemTimeZone().displayName(QDateTime::currentDateTime())};
     r << QStringList{"Total Physical Memory", sizeText(kb("MemTotal"))} << QStringList{"Available Physical Memory", sizeText(kb("MemAvailable"))};

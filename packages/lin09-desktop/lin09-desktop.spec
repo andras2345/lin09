@@ -1,6 +1,6 @@
 Name:           lin09-desktop
 Version:        1.0
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Lin09 desktop settings
 License:        GPL-2.0-or-later
 Source0:        %{name}-%{version}.tar.gz
@@ -79,6 +79,7 @@ install -Dpm644 system/lin09-firewall.rules -t %{buildroot}%{_datadir}/polkit-1/
 install -Dpm644 system/lin09-zram.conf -t %{buildroot}%{_prefix}/lib/systemd/zram-generator.conf.d
 install -Dpm644 system/81-lin09-start-files.rules -t %{buildroot}%{_udevrulesdir}
 install -Dpm644 system/lin09-packagekit.conf %{buildroot}%{_unitdir}/packagekit.service.d/lin09.conf
+install -Dpm644 system/lin09-offline-update.conf %{buildroot}%{_unitdir}/packagekit-offline-update.service.d/lin09.conf
 # KDE's search bar: the Start menu searches, and Windows+R opens the Run window
 install -d %{buildroot}%{_sysconfdir}/systemd/user
 ln -s /dev/null %{buildroot}%{_sysconfdir}/systemd/user/plasma-krunner.service
@@ -131,6 +132,8 @@ install -Dpm644 livesys/livesys-session-extra -t %{buildroot}%{_sharedstatedir}/
 %{_udevrulesdir}/81-lin09-start-files.rules
 %dir %{_unitdir}/packagekit.service.d
 %{_unitdir}/packagekit.service.d/lin09.conf
+%dir %{_unitdir}/packagekit-offline-update.service.d
+%{_unitdir}/packagekit-offline-update.service.d/lin09.conf
 %{_sysconfdir}/systemd/user/plasma-krunner.service
 
 %files -n lin09-live
@@ -141,6 +144,10 @@ install -Dpm644 livesys/livesys-session-extra -t %{buildroot}%{_sharedstatedir}/
 %{_sharedstatedir}/livesys/livesys-session-extra
 
 %changelog
+* Wed Dec 30 2026 Lin09 <lin09@localhost> - 1.0-4
+- Very slow computers install their updates at the restart too. Until now this could fail after 25 seconds
+- Part of KB1001003
+
 * Tue Dec 29 2026 Lin09 <lin09@localhost> - 1.0-3
 - Part of KB1001001
 

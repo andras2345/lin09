@@ -152,10 +152,15 @@ void authorize(QObject *context, const QString &action, std::function<void(bool)
 
 void startPackageKit(QObject *context, std::function<void(const QString &)> then)
 {
-    Bus{"org.freedesktop.DBus", "/org/freedesktop/DBus"}.later(context, "org.freedesktop.DBus", "StartServiceByName", {"org.freedesktop.PackageKit", 0u}, [then](const QDBusMessage &r) {
-        then(r.type() == QDBusMessage::ErrorMessage ? r.errorMessage() : QString());
+    Bus{"org.freedesktop.DBus", "/org/freedesktop/DBus"}.later(context, "org.freedesktop.DBus", "StartServiceByName", {"org.freedesktop.PackageKit", 0u}, [context, then](const QDBusMessage &r) {
+        if (r.type() == QDBusMessage::ErrorMessage)
+            return then(r.errorMessage());
+        Bus{"org.freedesktop.PackageKit", "/org/freedesktop/PackageKit"}.later(context, "org.freedesktop.PackageKit", "GetDaemonState", {}, [then](const QDBusMessage &) { then({}); });
     });
 }
+bool noAnswer(const QString &error) { return error.contains("not receive a reply"); }
+bool othersWork(const QString &error) { return error.contains("system repo lock") || error.contains("rpm transaction lock"); }
+QString plainError(const QString &error) { return othersWork(error) ? atWork : error; }
 
 namespace Units
 {
@@ -390,6 +395,13 @@ QString output(const QString &program, const QStringList &args, int ms)
         p.waitForFinished(500);
     }
     return QString::fromUtf8(p.readAllStandardOutput());
+}
+
+int secureBoot()
+{
+    QFile f("/sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c");
+    const auto d = f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+    return d.size() == 5 ? d[4] != 0 : -1; // four bytes of attributes come first
 }
 
 QString firstLine(const QString &file)

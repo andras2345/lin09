@@ -1,0 +1,13 @@
+[Global]
+IconName=lin09-chip
+Comment=Device Drivers
+Name=Device Drivers
+DesktopEntry=org.lin09.controlpanel
+
+[Event/changed]
+Name=A driver was changed
+Action=Popup
+
+[Event/failed]
+Name=A driver could not be changed
+Action=Popup

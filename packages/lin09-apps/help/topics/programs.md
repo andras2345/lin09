@@ -1,5 +1,5 @@
 # Find and install programs
-<!-- Programs: install software download store app flathub remove uninstall discover rpm office steam spotify chrome -->
+<!-- Programs: install software download store app flathub remove uninstall games paint calculator discover rpm office steam spotify chrome -->
 In Lin09 you don't search the web for a setup file. One place has thousands of programs, and it keeps them up to date.
 
 1. Open [Get Programs](run:lin09-getprograms).
@@ -23,6 +23,8 @@ Most are free. They come from Fedora or from **Flathub**, where you also find ma
 ## Remove a program
 
 Open [Programs and Features](settings:programs), select it and click **Uninstall**.
+
+The games, the desktop gadgets and the small programs of Lin09, such as Paint or Calculator, can go too. Clear their check boxes in [Lin09 Features](settings:features), and click **Apply**. To get one back, select its check box again. Your files and settings stay.
 
 ## A web page offers me a file
 

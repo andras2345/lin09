@@ -1,0 +1,30 @@
+{
+    "rpmfusion-free": {
+        "package": "https://download1.rpmfusion.org/free/fedora/rpmfusion-free-release-$releasever.noarch.rpm",
+        "key": "/usr/share/distribution-gpg-keys/rpmfusion/RPM-GPG-KEY-rpmfusion-free-fedora-$releasever",
+        "addresses": {
+            "rpmfusion-free": "https://download1.rpmfusion.org/free/fedora/releases/$releasever/Everything/$basearch/os/",
+            "rpmfusion-free-updates": "https://download1.rpmfusion.org/free/fedora/updates/$releasever/$basearch/"
+        }
+    },
+    "rpmfusion-nonfree": {
+        "package": "https://download1.rpmfusion.org/nonfree/fedora/rpmfusion-nonfree-release-$releasever.noarch.rpm",
+        "key": "/usr/share/distribution-gpg-keys/rpmfusion/RPM-GPG-KEY-rpmfusion-nonfree-fedora-$releasever",
+        "addresses": {
+            "rpmfusion-nonfree": "https://download1.rpmfusion.org/nonfree/fedora/releases/$releasever/Everything/$basearch/os/",
+            "rpmfusion-nonfree-updates": "https://download1.rpmfusion.org/nonfree/fedora/updates/$releasever/$basearch/"
+        }
+    },
+    "fedora-nvidia": {
+        "file": "https://negativo17.org/repos/fedora-nvidia.repo",
+        "addresses": {
+            "fedora-nvidia": "https://negativo17.org/repos/nvidia/fedora-$releasever/$basearch/"
+        }
+    },
+    "fedora-nvidia-580": {
+        "file": "https://negativo17.org/repos/fedora-nvidia-580.repo",
+        "addresses": {
+            "fedora-nvidia-580": "https://negativo17.org/repos/nvidia-580/fedora-$releasever/$basearch/"
+        }
+    }
+}

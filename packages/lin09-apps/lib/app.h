@@ -44,5 +44,7 @@ LIN09UI QFont big(qreal factor, bool bold = false);
 /// Plays the sound of an event from the user's sound scheme, for example "navigation-start"
 LIN09UI void playSound(const QString &event);
 LIN09UI QString findProgram(const QString &name);
+/// Some programs of Lin09 can be turned off (controlpanel/pages_features.cpp). What leads to them is not shown then.
+inline bool hasProgram(const QString &name) { return !findProgram(name).isEmpty(); }
 LIN09UI bool run(const QString &program, const QStringList &args = {});
 }

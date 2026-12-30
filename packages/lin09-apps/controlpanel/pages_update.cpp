@@ -2,6 +2,7 @@
 // Lin09 Update, its settings and its history
 #include "pages.h"
 #include "look.h"
+#include "statusbox.h"
 #include "system.h"
 #include "../updater/updater.h"
 #include <QCheckBox>
@@ -36,51 +37,6 @@ static QString whenText(const QDateTime &t)
 
 namespace
 {
-/// The box with the colored strip: how things stand
-class StatusBox : public QWidget
-{
-public:
-    enum Level { None, Good, Look, Bad };
-    explicit StatusBox(Level l, const QIcon &icon) : m_level(l)
-    {
-        auto *h = new QHBoxLayout(this);
-        h->setContentsMargins(l == None ? 16 : 52, 16, 16, 14);
-        h->setSpacing(14);
-        auto *pic = new QLabel;
-        const int px = l == None ? 40 : 52;
-        pic->setPixmap(icon.pixmap(QSize(px, px), qApp->devicePixelRatio()));
-        pic->setFixedWidth(px);
-        h->addWidget(pic, 0, Qt::AlignTop);
-        body = new QVBoxLayout;
-        body->setSpacing(7);
-        h->addLayout(body, 1);
-        setMinimumHeight(118);
-    }
-    QVBoxLayout *body;
-
-protected:
-    void paintEvent(QPaintEvent *) override
-    {
-        QPainter p(this);
-        const bool dark = isDark(this);
-        p.setPen(dark ? QColor(255, 255, 255, 60) : QColor(0xc3c8ce));
-        p.drawRect(QRectF(rect()).adjusted(.5, .5, -.5, -.5));
-        if (m_level == None)
-            return;
-        const QColor a = m_level == Good ? QColor(0x4e9e36) : m_level == Look ? QColor(0xf0ae00) : QColor(0xb4201c);
-        const QColor b = m_level == Good ? QColor(0x8fce70) : m_level == Look ? QColor(0xffd25e) : QColor(0xe2625a);
-        QLinearGradient g(0, 0, 0, height());
-        g.setColorAt(0, a), g.setColorAt(1, b);
-        p.fillRect(QRect(1, 1, 35, height() - 2), g);
-        QLinearGradient s(1, 0, 36, 0);
-        s.setColorAt(0, QColor(255, 255, 255, 70)), s.setColorAt(.4, QColor(255, 255, 255, 0)), s.setColorAt(1, QColor(0, 0, 0, 22));
-        p.fillRect(QRect(1, 1, 35, height() - 2), s);
-    }
-
-private:
-    Level m_level;
-};
-
 /// A white note with round corners and a light blue rim
 class NoteBox : public QWidget
 {
@@ -138,7 +94,7 @@ public:
     UpdateMain(Panel *panel, bool lookNow) : Sheet(panel, "Lin09 Update"), m_u(Updater::self()), m_flathub(flathubThere())
     {
         tabs = false;
-        left = {{"Check for updates", "update?check"}, {"Change settings", "update/1"}, {"View update history", "update/2"}, {"Restore hidden updates", "update?hidden"}, {"More update settings", "update/3"}, {"Updates: frequently asked questions", "run:lin09-help updates"}};
+        left = {{"Check for updates", "update?check"}, {"Change settings", "update/1"}, {"View update history", "update/2"}, {"Restore hidden updates", "update?hidden"}, {"Download sources", "update/3"}, {"Updates: frequently asked questions", "run:lin09-help updates"}};
         connect(m_u, &Updater::changed, this, &UpdateMain::build);
         connect(m_u, &Updater::progress, this, &UpdateMain::numbers);
         connect(m_u, &Updater::newKey, this, [this](const QString &source, const QString &owner, const QString &print, const std::function<void(bool)> &answer) {
@@ -291,7 +247,7 @@ private:
             add(new NoteBox("Get apps from Flathub, and updates for them.", new Link("Find out more", nullptr, [this] { flathub(); })));
         stretch();
     }
-    /// What could not be downloaded, and why
+    /// What was left out, and why
     StatusBox *leftBox(const QList<Update *> &left)
     {
         const bool security = left.first()->kind == Update::Security;
@@ -300,7 +256,8 @@ private:
         for (const auto *u : left.first(qMin<qsizetype>(left.size(), 3)))
             b->body->addWidget(label("<b>" + u->title().toHtmlEscaped() + "</b><br>" + u->left.toHtmlEscaped()));
         const bool others = std::any_of(m_u->updates.cbegin(), m_u->updates.cend(), [](const Update &u) { return u.left.isEmpty() && !u.hidden; });
-        b->body->addWidget(label(QString(others ? "The other updates are not affected. " : "") + "Lin09 tries again at the next check for updates."));
+        const bool again = std::any_of(left.cbegin(), left.cend(), [](const Update *u) { return u->failed(); });
+        b->body->addWidget(label(QString(others ? "The other updates are not affected. " : "") + (again ? "Lin09 tries again at the next check for updates." : "")));
         auto *l = new Link(left.size() > 3 ? QString("Show all %1").arg(plural(left.size(), "update")) : "Show details", nullptr, [this, important = left.first()->important()] { m_panel->go(important ? "update?important" : "update?optional"); });
         l->wrap = false;
         b->body->addWidget(l, 0, Qt::AlignLeft);
@@ -644,7 +601,7 @@ private:
             auto *sign = new QLabel;
             sign->setPixmap(icon(u->kind == Update::Security ? "security-low" : "security-medium").pixmap(QSize(16, 16), qApp->devicePixelRatio()));
             h->addWidget(sign, 0, Qt::AlignTop);
-            h->addWidget(label("<b>This update was left out.</b><br>" + u->left.toHtmlEscaped() + "<br>Lin09 tries again at the next check for updates."), 1);
+            h->addWidget(label("<b>This update was left out.</b><br>" + u->left.toHtmlEscaped() + (u->failed() ? "<br>Lin09 tries again at the next check for updates." : "")), 1);
             auto *w = new QWidget;
             h->setContentsMargins(0, 0, 0, 0);
             w->setLayout(h);
@@ -886,7 +843,7 @@ PageView *updateSettingsPage(Panel *panel, const QString &)
 {
     auto *s = new Sheet(panel, "Choose how Lin09 can install updates", "When your computer is online, Lin09 can look for updates by itself and install them with these settings. Updates for the system are installed while the computer restarts.");
     s->tabs = false;
-    s->left = {{"Check for updates", "update?check"}, {"View update history", "update/2"}, {"More update settings", "update/3"}, {"Updates: frequently asked questions", "run:lin09-help updates"}};
+    s->left = {{"Check for updates", "update?check"}, {"View update history", "update/2"}, {"Download sources", "update/3"}, {"Updates: frequently asked questions", "run:lin09-help updates"}};
     using namespace UpdateSettings;
     s->section("Important updates");
     auto *h = new QHBoxLayout;

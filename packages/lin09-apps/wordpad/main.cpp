@@ -670,7 +670,8 @@ private:
         im->addAction(pic);
         im->addAction(act("Resize picture", "transform-scale", {}, [this] { resizePicture(); }));
         g->addLarge(pic, im);
-        g->addLarge(act("Paint drawing", "org.lin09.paint", QKeySequence("Ctrl+D"), [this] { paintDrawing(); }));
+        if (hasProgram("lin09-paint"))
+            g->addLarge(act("Paint drawing", "org.lin09.paint", QKeySequence("Ctrl+D"), [this] { paintDrawing(); }));
         g->addLarge(act("Date and time", "lin09-insert-date", {}, [this] { dateDialog(); }));
         g->addSmall(act("Hyperlink", "insert-link", QKeySequence("Ctrl+K"), [this] { linkDialog(); }));
         g->addSmall(act("Table", "table", {}, [this] { tableDialog(); }));

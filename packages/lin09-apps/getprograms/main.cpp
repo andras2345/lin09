@@ -582,6 +582,8 @@ private:
         m_pane->addHeading("See also");
         m_pane->add("Programs and Features", [] { run("lin09-controlpanel", {"programs"}); });
         m_pane->add("Lin09 Update", [] { run("lin09-controlpanel", {"update"}); });
+        m_pane->add("Download sources", [] { run("lin09-controlpanel", {"update/3"}); });
+        m_pane->add("Device Drivers", [] { run("lin09-controlpanel", {"drivers"}); });
         m_pane->add("Help", [] { help("programs"); });
     }
 
@@ -630,9 +632,11 @@ private:
 
     QWidget *home()
     {
+        const auto &all = Store::self()->all();
+        const bool others = std::any_of(all.begin(), all.end(), [](const Program &p) { return std::any_of(p.sources.begin(), p.sources.end(), [](const Source &x) { return !x.origin.isEmpty(); }); });
         auto *w = new Page;
         w->body->addWidget(label("Get a program from the internet", 1.35, blue()));
-        w->body->addWidget(label("All programs here are free of charge to download. They come from Fedora, which Lin09 is built on, and from Flathub, where many makers offer their programs themselves. Lin09 Update keeps them up to date."));
+        w->body->addWidget(label("All programs here are free of charge to download. They come from Fedora, which Lin09 is built on, and from Flathub, where many makers offer their programs themselves. Lin09 Update keeps them up to date." + QString(others ? " Programs from the download sources that you have selected are here too." : "")));
         w->body->addWidget(new Heading("Categories"));
         auto *g = new QGridLayout;
         g->setHorizontalSpacing(18);

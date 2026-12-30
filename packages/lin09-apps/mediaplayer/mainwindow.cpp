@@ -10,6 +10,7 @@
 #include <QActionGroup>
 #include <QCloseEvent>
 #include <QDBusReply>
+#include <QDesktopServices>
 #include <QDir>
 #include <QFileDialog>
 #include <QHeaderView>
@@ -893,7 +894,8 @@ void MainWindow::playNow(const QList<Track> &l, int at, const QString &name)
 void MainWindow::open(const Track &t)
 {
     if (t.kind == Track::Picture) {
-        run("lin09-photoviewer", {t.file});
+        if (!run("lin09-photoviewer", {t.file})) // turned off
+            QDesktopServices::openUrl(QUrl::fromLocalFile(t.file));
         return;
     }
     playNow(songs({"videos", ""}), 0);
@@ -1139,7 +1141,8 @@ void MainWindow::tilesMenu(const QPoint &where)
     QMenu m;
     if (t.kind == Track::Picture) {
         m.setDefaultAction(m.addAction("Open", this, [this, t] { open(t.covers.first()); }));
-        m.addAction("Slide show", this, [t] { run("lin09-photoviewer", {"--slideshow", QFileInfo(t.covers.first().file).path()}); });
+        if (hasProgram("lin09-photoviewer"))
+            m.addAction("Slide show", this, [t] { run("lin09-photoviewer", {"--slideshow", QFileInfo(t.covers.first().file).path()}); });
     } else {
         m.setDefaultAction(m.addAction("Play", this, [this, l, t] {
             playNow(l, 0);

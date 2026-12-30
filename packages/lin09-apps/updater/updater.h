@@ -2,6 +2,7 @@
 // Looks for updates and gets them: packages through PackageKit, apps through Flatpak, firmware through fwupd
 #pragma once
 #include <QDateTime>
+#include <QElapsedTimer>
 #include <QHash>
 #include <QJsonArray>
 #include <QObject>
@@ -11,6 +12,10 @@
 
 class QProcess;
 class PackageDownload;
+namespace PackageKit
+{
+class Transaction;
+}
 
 struct Update {
     enum Kind { Security, Fix, Feature, App, Firmware };
@@ -23,7 +28,9 @@ struct Update {
     QStringList links;
     qint64 size = 0;
     bool chosen = true, hidden = false;
-    QString left;         ///< why it could not be downloaded and was left out; empty when it was not
+    bool extra = false;   ///< new on this computer: it comes with another update that needs it
+    QString left;         ///< why it was left out, as a sentence; empty when it was not
+    bool failed() const;  ///< it was left out because of a download. Otherwise the user has not selected what needs it
     QString title() const; ///< "Security Update for Python (3.15.3)"
     QString group() const; ///< "Lin09 and Fedora"
     bool important() const;
@@ -53,7 +60,7 @@ public:
     QList<Update> updates; ///< all that were found, also hidden ones
     QList<Update *> list(bool important, bool withHidden = false);
     int count(bool important) { return list(important).size(); }
-    /// What could not be downloaded since the last search on the Internet, security updates first
+    /// What was left out since the last search on the Internet, security updates first
     QList<Update *> leftOut();
     static QString leftOutTitle(const QList<Update *> &l); ///< "2 updates could not be downloaded"
     bool leftOutIsNew(); ///< true once for the same updates, so that nobody is told twice
@@ -94,7 +101,12 @@ private:
     Updater();
     void set(State s);
     void fail(const QString &what, const QString &text, bool checking);
+    void takeTurn(std::function<void()> then);
+    void setWaits(bool on);
+    void ask(std::function<PackageKit::Transaction *()> question, std::function<void(bool ok)> then, int times = 3);
     void findPackages();
+    void nothingNew();
+    void readPrepared(std::function<void()> then);
     void groupPackages(const QHash<QString, QString> &sources);
     void findApps();
     void findFirmware(bool lookOnline);
@@ -113,8 +125,11 @@ private:
     bool isReady(const Update &u) const; ///< all of its packages are downloaded
 
     State m_state = Unknown;
+    std::function<void()> m_turn; ///< what to do when the other program has finished its search
     int m_open = 0; ///< parts of the search that still run
     int m_round = 0; ///< the number of the search
+    QElapsedTimer m_since; ///< how long the search takes
+    bool m_others = false; ///< it waits for another program that changes packages
     int m_code = 0; ///< PackageKit's number of the last error
     bool m_cancelled = false, m_needRestart = false, m_planned = false;
     struct Found {

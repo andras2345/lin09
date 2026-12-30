@@ -37,6 +37,9 @@ struct Program {
     qint64 size = 0;
 };
 
+/// The package of "Lin09 Apps". This entry also stands for the programs of Lin09 that have packages of their own.
+constexpr char lin09Apps[] = "lin09-apps";
+
 /// Calls @p then once the package manager has finished and tidied up. A question must not be opened from inside its own signal.
 void after(Transaction *t, QObject *context, std::function<void(bool good, const QString &why)> then)
 {
@@ -94,7 +97,7 @@ public:
         top->setContentsMargins(20, 14, 20, 12);
         top->setSpacing(6);
         top->addWidget(label("Uninstall or change a program", 1.32, blue()));
-        top->addWidget(label("To uninstall a program, select it from the list and then click Uninstall or Repair."));
+        top->addWidget(label("To uninstall a program, select it from the list and then click Uninstall, Change or Repair."));
         v->addLayout(top);
         m_bar = new CommandBar;
         auto *organize = new QMenu(this);
@@ -207,30 +210,12 @@ private:
             if (g.readEntry("Type") == "Application" && !g.readEntry("NoDisplay", false) && !g.readEntry("Hidden", false) && (only.isEmpty() || only.contains("KDE")) && !notIn.contains("KDE"))
                 files << dir.filePath(f);
         }
-        runLater(this, "rpm", QStringList{"-qf", "--qf", "%{NAME}\\t%{VERSION}\\t%{RELEASE}\\t%{ARCH}\\t%{SIZE}\\t%{INSTALLTIME}\\t%{VENDOR}\\t%{URL}\\t%{SUMMARY}\\n"} + files, [this, files](int, const QString &out) {
-            const auto l = out.split('\n');
-            QHash<QString, int> seen;
-            for (int i = 0; i < files.size() && i < l.size(); ++i) {
-                const auto f = l[i].split('\t');
-                if (f.size() < 9)
-                    continue;
-                const KConfig c(files[i], KConfig::SimpleConfig);
-                const auto g = c.group("Desktop Entry");
-                const auto id = QFileInfo(files[i]).completeBaseName();
-                // a package with several programs is listed once, with the name of the one that is named like it
-                const bool main = id.section('.', -1).compare(f[0], Qt::CaseInsensitive) == 0 || id.compare(f[0], Qt::CaseInsensitive) == 0;
-                if (seen.contains(f[0]) && !main)
-                    continue;
-                Program p;
-                p.name = f[0] == "lin09-apps" ? QStringLiteral("Lin09 Apps") : g.readEntry("Name"), p.icon = f[0] == "lin09-apps" ? QStringLiteral("org.lin09.programs") : g.readEntry("Icon"), p.app = files[i];
-                p.package = f[0], p.version = f[1], p.release = f[2], p.arch = f[3], p.size = f[4].toLongLong(), p.date = QDateTime::fromSecsSinceEpoch(f[5].toLongLong()), p.web = f[7], p.about = f[8];
-                p.publisher = publisher(f[0], f[6], f[7]);
-                if (seen.contains(f[0]))
-                    m_all[seen[f[0]]] = p;
-                else
-                    seen.insert(f[0], m_all.size()), m_all << p;
-            }
-            fill();
+        runLater(this, "rpm", {"-q", "--whatprovides", "lin09-program", "--qf", "%{NAME}-%{VERSION}-%{RELEASE}.%{ARCH}\\t%{SIZE}\\n"}, [this, files](int code, const QString &out) {
+            m_parts.clear(), m_partsSize = 0;
+            if (!code)
+                for (const auto &l : out.split('\n', Qt::SkipEmptyParts))
+                    m_parts << l.section('\t', 0, 0), m_partsSize += l.section('\t', 1).toLongLong();
+            loadPackages(files);
         });
         if (Wine::there())
             for (const auto &w : Wine::programs()) {
@@ -257,6 +242,37 @@ private:
                 const QFileInfo a(QString(f[7] == "user" ? QDir::homePath() + "/.local/share/flatpak" : QStringLiteral("/var/lib/flatpak")) + "/app/" + f[6]);
                 p.date = a.lastModified();
                 m_all << p;
+            }
+            fill();
+        });
+    }
+    /// The packages that these files of the Start menu belong to
+    void loadPackages(const QStringList &files)
+    {
+        runLater(this, "rpm", QStringList{"-qf", "--qf", "%{NAME}\\t%{VERSION}\\t%{RELEASE}\\t%{ARCH}\\t%{SIZE}\\t%{INSTALLTIME}\\t%{VENDOR}\\t%{URL}\\t%{SUMMARY}\\n"} + files, [this, files](int, const QString &out) {
+            const auto l = out.split('\n');
+            QHash<QString, int> seen;
+            for (int i = 0; i < files.size() && i < l.size(); ++i) {
+                const auto f = l[i].split('\t');
+                if (f.size() < 9 || (f[0].startsWith("lin09-") && f[0] != lin09Apps))
+                    continue;
+                const KConfig c(files[i], KConfig::SimpleConfig);
+                const auto g = c.group("Desktop Entry");
+                const auto id = QFileInfo(files[i]).completeBaseName();
+                // a package with several programs is listed once, with the name of the one that is named like it
+                const bool main = id.section('.', -1).compare(f[0], Qt::CaseInsensitive) == 0 || id.compare(f[0], Qt::CaseInsensitive) == 0;
+                if (seen.contains(f[0]) && !main)
+                    continue;
+                Program p;
+                p.name = g.readEntry("Name"), p.icon = g.readEntry("Icon"), p.app = files[i];
+                p.package = f[0], p.version = f[1], p.release = f[2], p.arch = f[3], p.size = f[4].toLongLong(), p.date = QDateTime::fromSecsSinceEpoch(f[5].toLongLong()), p.web = f[7], p.about = f[8];
+                if (f[0] == lin09Apps)
+                    p.name = "Lin09 Apps", p.icon = "org.lin09.programs", p.size += m_partsSize;
+                p.publisher = publisher(f[0], f[6], f[7]);
+                if (seen.contains(f[0]))
+                    m_all[seen[f[0]]] = p;
+                else
+                    seen.insert(f[0], m_all.size()), m_all << p;
             }
             fill();
         });
@@ -294,7 +310,8 @@ private:
             b->setVisible(p);
         m_copy->setEnabled(p);
         m_repair->setVisible(p && !p->package.isEmpty());
-        m_start->setVisible(p && p->package != "lin09-apps" && p->windows.key.isEmpty()); // many programs in one entry, or none that is known
+        m_start->setVisible(p && p->package != lin09Apps && p->windows.key.isEmpty()); // many programs in one entry, or none that is known
+        m_remove->setText(p && p->package == lin09Apps ? "Change" : "Uninstall");
         if (p)
             m_buttons[1]->setVisible(!p->package.isEmpty()), m_buttons[2]->setVisible(m_start->isVisible());
         const qreal r = devicePixelRatio();
@@ -332,6 +349,8 @@ private:
         if (!c)
             return;
         const Program p = *c;
+        if (p.package == lin09Apps) // some of them can be turned off
+            return m_panel->go("features?apps");
         if (!p.windows.key.isEmpty()) {
             // the program brings its own uninstaller, which asks. A package has none.
             if (p.windows.package && ask(m_panel, "Programs and Features", "Are you sure you want to uninstall " + p.name + "?", {}, {"Yes", "No"}, 0, pictureOf(p)) != 0)
@@ -386,9 +405,12 @@ private:
         }
         if (isNeeded(p, {p.package}))
             return;
-        // first ask the package manager what else would go with it
         QApplication::setOverrideCursor(Qt::BusyCursor);
-        const auto id = p.package + ";" + p.version + "-" + p.release + ";" + p.arch + ";installed";
+        whatGoes(p);
+    }
+    /// Asks the package manager what else would go with a package, and then the user
+    void whatGoes(const Program &p)
+    {
         auto *t = Daemon::resolve(p.package, Transaction::FilterInstalled);
         auto found = std::make_shared<QString>();
         connect(t, &Transaction::package, this, [found, p](Transaction::Info, const QString &i, const QString &) {
@@ -396,10 +418,18 @@ private:
                 *found = i;
         });
         after(t, this, [this, found, p](bool, const QString &) {
-            if (found->isEmpty()) {
+            if (found->isEmpty() && packagesInWork()) {
                 QApplication::restoreOverrideCursor();
-                return fail(p.name + " was not found", "The list is read again.");
+                return fail(p.name + " could not be removed", atWork);
             }
+            if (found->isEmpty())
+                return wakePackageKit(this, {}, [this, p](bool again) {
+                    if (again)
+                        return whatGoes(p);
+                    QApplication::restoreOverrideCursor();
+                    fail(p.name + " was not found", "The list is read again.");
+                    load();
+                });
             auto *s = Daemon::removePackages({*found}, true, false, Transaction::TransactionFlagSimulate);
             auto also = std::make_shared<QStringList>();
             connect(s, &Transaction::package, this, [also, p](Transaction::Info i, const QString &x, const QString &) {
@@ -408,7 +438,7 @@ private:
             });
             after(s, this, [this, found, p, also](bool good, const QString &why) {
                 QApplication::restoreOverrideCursor();
-                reallyRemove(p, *found, *also, good ? QString() : why.isEmpty() ? QStringLiteral("The package manager refuses to remove it.") : why);
+                reallyRemove(p, *found, *also, good ? QString() : why.isEmpty() ? QStringLiteral("The package manager refuses to remove it.") : plainError(why));
             });
         });
     }
@@ -447,7 +477,8 @@ private:
         auto *job = new Job(m_panel, "Please wait while " + p.name + " is repaired");
         job->show();
         // PackageKit can't put the same version in again, so its own tool does it
-        runLater(this, "pkexec", {"/usr/bin/dnf5", "reinstall", "-y", p.package + "-" + p.version + "-" + p.release + "." + p.arch}, [this, job, p](int code, const QString &out) {
+        const auto all = QStringList{p.package + "-" + p.version + "-" + p.release + "." + p.arch} + (p.package == lin09Apps ? m_parts : QStringList());
+        runLater(this, "pkexec", QStringList{"/usr/bin/dnf5", "reinstall", "-y"} + all, [this, job, p](int code, const QString &out) {
             job->deleteLater();
             if (code == 126 || code == 127) // no password was given
                 return;
@@ -469,13 +500,15 @@ private:
         after(t, this, [this, job, failed](bool good, const QString &why) {
             job->deleteLater();
             if (!good && !noPassword(why))
-                fail(failed, why);
+                fail(failed, plainError(why));
             load();
         });
     }
 
     QList<Program> m_all;
     QString m_words, m_was, m_unwanted; ///< in the search box; the program that was selected; the package to uninstall at once
+    QStringList m_parts; ///< packages that belong to "Lin09 Apps"
+    qint64 m_partsSize = 0;
     CommandBar *m_bar;
     QAction *m_remove, *m_repair, *m_start, *m_copy, *m_showPane;
     QList<QToolButton *> m_buttons;
